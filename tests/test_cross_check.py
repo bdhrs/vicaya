@@ -66,7 +66,10 @@ def test_cross_check_timeout_scales_with_prompt_size():
     # Regression for #128: a flat 180 s timed out on ~20 KB drafts.
     assert rs._cross_check_timeout("x" * 1000) == 180
     assert rs._cross_check_timeout("x" * 20 * 1024) == 480
-    assert rs._cross_check_timeout("x" * 500 * 1024) == 600
+    # Issue 165: 40 KB used to be cut to 600 s; the scaled value (840 s) now
+    # applies until the 900 s cap.
+    assert rs._cross_check_timeout("x" * 40 * 1024) == 840
+    assert rs._cross_check_timeout("x" * 500 * 1024) == 900
 
 
 def test_cross_check_passes_the_scaled_timeout_to_the_entry(monkeypatch):

@@ -2998,7 +2998,7 @@ def check_citation_shape_file(path: Path) -> list[dict]:
 
 
 _CROSS_CHECK_BASE_TIMEOUT = 180
-_CROSS_CHECK_MAX_TIMEOUT = 600
+_CROSS_CHECK_MAX_TIMEOUT = 900
 
 
 def _cross_check_timeout(prompt: str) -> int:
@@ -3006,7 +3006,9 @@ def _cross_check_timeout(prompt: str) -> int:
 
     A flat 180 s timed out on full drafts (~20 KB) in several runs, while
     retries at 420-480 s succeeded. 120 s plus 18 s per KB gives 480 s at
-    20 KB; short prompts keep the old 180 s and nothing exceeds 600 s.
+    20 KB; short prompts keep the old 180 s and nothing exceeds 900 s. The cap
+    was 600 s until issue 165: from about 27 KB it bound, and two runs timed
+    out at 600 s on 45-50 KB drafts that a 900 s retry then completed.
     """
     kilobytes = len(prompt.encode("utf-8")) / 1024
     scaled = int(120 + 18 * kilobytes)
@@ -4014,7 +4016,7 @@ def _cli() -> int:
         type=int,
         default=None,
         help="seconds per chain entry; default scales with prompt size "
-        "(180 s minimum, 600 s maximum). Preflight uses 60 when unset.",
+        "(180 s minimum, 900 s maximum). Preflight uses 60 when unset.",
     )
     pcc.add_argument(
         "--preflight",
