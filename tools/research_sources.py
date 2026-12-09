@@ -1005,12 +1005,26 @@ def search_youtube(
         "%(id)s|||%(title)s|||%(channel)s|||%(channel_id)s|||%(duration)s",
         f"ytsearch{int(limit)}:{query}",
     ]
+    # An empty list must mean "no videos found". A failed or hung yt-dlp is an
+    # error: returning [] logged a broken host as a search with no hits (#164).
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
-    except subprocess.TimeoutExpired:
-        return []
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError(
+            "search-youtube: yt-dlp timed out after 120 s; YouTube is "
+            "unavailable, which is not the same as no videos found"
+        ) from exc
+    except FileNotFoundError as exc:
+        raise ValueError(
+            "search-youtube: yt-dlp is not installed; YouTube is unavailable"
+        ) from exc
     if result.returncode != 0:
-        return []
+        tail = " | ".join((result.stderr or "").strip().splitlines()[-3:])
+        raise ValueError(
+            f"search-youtube: yt-dlp exited {result.returncode} "
+            f"({tail or 'no error text'}); YouTube is unavailable, which is "
+            "not the same as no videos found"
+        )
     hits: list[YouTubeHit] = []
     for line in result.stdout.splitlines():
         parts = line.split("|||")
@@ -3367,7 +3381,12 @@ def _cli() -> int:
 
     def _handle_search_youtube(args):
         channels = {} if args.no_filter else None
-        result = search_youtube(args.query, channels=channels, limit=args.limit)
+        try:
+            result = search_youtube(args.query, channels=channels, limit=args.limit)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            _dump({"error": str(exc), "query": args.query})
+            return _done(exit_code=1, autolog=False)
         _dump(result, quiet=getattr(args, "quiet", False))
         return _done([args.query, "--limit", str(args.limit)], result)
 

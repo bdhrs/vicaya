@@ -1797,7 +1797,7 @@ YouTube hosts an enormous corpus of recorded Dhamma talks, sutta studies, and ac
 uv run tools/research_sources.py search-youtube "apannaka sutta MN 60" --limit 20
 ```
 
-Each hit comes back with `tier ∈ {trusted, probationary}` (excluded channels are dropped server-side). Prefer trusted hits; treat probationary hits with appropriate skepticism. The allowlist lives at `data/youtube_channels.md` — promote/demote at the end of the run via the reflection template.
+Each hit comes back with `tier ∈ {trusted, probationary}` (excluded channels are dropped server-side). An `error` result (exit 1, nothing logged) means YouTube was unavailable — log it as unavailable, never as "no videos found"; only a normal empty list is a zero-hit answer. Prefer trusted hits; treat probationary hits with appropriate skepticism. The allowlist lives at `data/youtube_channels.md` — promote/demote at the end of the run via the reflection template.
 
 For the most promising videos (up to 20), pull the transcript (skip if video titles are sufficient to confirm content is tangential or low-value for the question):
 

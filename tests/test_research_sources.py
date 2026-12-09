@@ -465,6 +465,8 @@ class TestSearchVault:
             if "unable to find Obsidian" in str(e):
                 pytest.skip("Obsidian app not running")
             raise
+        except subprocess.TimeoutExpired:
+            pytest.skip("Obsidian CLI not responding")
         assert isinstance(hits, list)
         for h in hits:
             assert isinstance(h, VaultHit)
@@ -582,6 +584,50 @@ class TestSearchYouTube:
         assert first.url == "https://youtu.be/vid1"
         assert hits[1].duration is None
         assert hits[1].tier == "probationary"
+
+    def test_timeout_raises_instead_of_returning_empty(self, monkeypatch):
+        import subprocess
+
+        from tools.research_sources import search_youtube
+
+        def boom(*a, **k):
+            raise subprocess.TimeoutExpired(cmd="yt-dlp", timeout=120)
+
+        monkeypatch.setattr("tools.research_sources.subprocess.run", boom)
+        with pytest.raises(ValueError, match="timed out"):
+            search_youtube("jhana", channels={})
+
+    def test_failed_exit_raises_with_error_text(self, monkeypatch):
+        from tools.research_sources import search_youtube
+
+        class Result:
+            returncode = 1
+            stdout = ""
+            stderr = "ERROR: Sign in to confirm you're not a bot"
+
+        monkeypatch.setattr(
+            "tools.research_sources.subprocess.run",
+            MagicMock(return_value=Result()),
+        )
+        with pytest.raises(ValueError, match="not a bot"):
+            search_youtube("jhana", channels={})
+
+    def test_cli_exits_1_with_error_json_and_no_autolog(self, monkeypatch, capsys):
+        import json
+
+        import tools.research_sources as rs
+
+        monkeypatch.setattr(
+            rs, "search_youtube", MagicMock(side_effect=ValueError("yt-dlp broke"))
+        )
+        logged = MagicMock()
+        monkeypatch.setattr(rs, "_maybe_autolog", logged)
+        monkeypatch.setattr(sys, "argv", ["research_sources", "search-youtube", "x"])
+        assert rs._cli() == 1
+        out, err = capsys.readouterr()
+        assert json.loads(out)["error"] == "yt-dlp broke"
+        assert "yt-dlp broke" in err
+        logged.assert_not_called()
 
 
 class TestTranscriptCache:
