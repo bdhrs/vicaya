@@ -424,3 +424,75 @@ def test_preflight_on_unconfigured_chain(monkeypatch):
     assert result["ok"] is False
     assert result["chain_configured"] is False
     assert result["entries"] == []
+
+
+# ---------- CLI: --slug (issue 166) ----------
+
+
+def _cross_check_cli(monkeypatch, tmp_path, extra_args, env_scratch=None):
+    import io
+
+    from tools.research_sources import scratch_init
+
+    monkeypatch.setattr("tools.scratch._SCRATCH_DIR", tmp_path)
+    # The handler writes os.environ directly. Set then delete, so monkeypatch
+    # records the variable as absent and removes whatever the handler leaves.
+    monkeypatch.setenv("VICAYA_SCRATCH", "placeholder")
+    monkeypatch.delenv("VICAYA_SCRATCH")
+    monkeypatch.setenv("VICAYA_PHASE", "6")
+    monkeypatch.setattr("tools.scratch._read_state", lambda: {})
+    path = scratch_init(
+        "cc-slug",
+        question_polished="q",
+        scope_assumptions="s",
+        ambiguity="clear",
+    )
+    if env_scratch is not None:
+        monkeypatch.setenv("VICAYA_SCRATCH", str(env_scratch))
+    monkeypatch.setattr(rs, "cross_check", lambda prompt, timeout=None: "REVIEW TEXT")
+    monkeypatch.setattr(sys, "stdin", io.StringIO("a prompt"))
+    monkeypatch.setattr(sys, "argv", ["research_sources", "cross-check", *extra_args])
+    return path
+
+
+def test_cross_check_accepts_slug_and_logs_to_that_scratch(
+    monkeypatch, tmp_path, capsys
+):
+    path = _cross_check_cli(monkeypatch, tmp_path, ["--slug", "cc-slug"])
+    assert rs._cli() == 0
+    assert capsys.readouterr().out.strip() == "REVIEW TEXT"
+    assert "REVIEW TEXT" in path.read_text(encoding="utf-8")
+
+
+def test_cross_check_explicit_scratch_env_beats_slug(monkeypatch, tmp_path, capsys):
+    other = tmp_path / "other.md"
+    path = _cross_check_cli(
+        monkeypatch, tmp_path, ["--slug", "cc-slug"], env_scratch=other
+    )
+    assert rs._cli() == 0
+    # The pinned env path does not exist, so nothing is logged and the slug's
+    # scratch stays untouched: the slug did not override the pin.
+    assert "REVIEW TEXT" not in path.read_text(encoding="utf-8")
+
+
+def test_cross_check_unknown_slug_warns_and_pins_nothing(monkeypatch, tmp_path, capsys):
+    import os
+
+    path = _cross_check_cli(monkeypatch, tmp_path, ["--slug", "no-such-run"])
+    assert rs._cli() == 0
+    captured = capsys.readouterr()
+    assert "no scratch matches --slug 'no-such-run'" in captured.err
+    assert captured.out.strip() == "REVIEW TEXT"
+    assert "VICAYA_SCRATCH" not in os.environ
+    assert "REVIEW TEXT" not in path.read_text(encoding="utf-8")
+
+
+def test_cross_check_slug_does_not_leak_the_scratch_variable(monkeypatch, tmp_path):
+    import os
+
+    before = os.environ.get("VICAYA_SCRATCH")
+    _cross_check_cli(monkeypatch, tmp_path, ["--slug", "cc-slug"])
+    assert rs._cli() == 0
+    assert os.environ.get("VICAYA_SCRATCH") != before  # the handler set it
+    monkeypatch.undo()
+    assert os.environ.get("VICAYA_SCRATCH") == before

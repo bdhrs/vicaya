@@ -3407,6 +3407,22 @@ def _cli() -> int:
         return _done()
 
     def _handle_cross_check(args):
+        # The scratch-* commands take --slug, so runs pass it here too; a parser
+        # that rejects it exits 2 at once, and the shell has already created an
+        # empty review file that looks like a SELF_REVIEW fallback (issue 166).
+        # The slug picks the dossier for the auto-log; an explicit
+        # VICAYA_SCRATCH wins. A slug that matches no file must not pin a dead
+        # path, or the auto-log would drop the review without a word.
+        if args.slug and not os.environ.get("VICAYA_SCRATCH"):
+            slug_path = _scratch_path(args.slug)
+            if slug_path.exists():
+                os.environ["VICAYA_SCRATCH"] = str(slug_path)
+            else:
+                print(
+                    f"warning: no scratch matches --slug {args.slug!r}; the "
+                    "review is logged to the active run, if there is one",
+                    file=sys.stderr,
+                )
         if args.preflight:
             result = cross_check_preflight(timeout=args.timeout or 60)
             _dump(result, quiet=args.quiet)
@@ -4024,6 +4040,12 @@ def _cli() -> int:
         help="probe every chain entry with a tiny prompt (uses --timeout, "
         "typically passed as --timeout 60) and print per-entry status JSON "
         "instead of running a full cross-check",
+    )
+    pcc.add_argument(
+        "--slug",
+        default=None,
+        help="log the review into this scratch (same resolution as "
+        "scratch-resume) unless VICAYA_SCRATCH is set",
     )
     pcc.add_argument("--quiet", action="store_true", help=_QUIET_HELP)
     pcc.set_defaults(func=_handle_cross_check)
