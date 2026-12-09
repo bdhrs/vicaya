@@ -1014,9 +1014,9 @@ def search_youtube(
             "search-youtube: yt-dlp timed out after 120 s; YouTube is "
             "unavailable, which is not the same as no videos found"
         ) from exc
-    except FileNotFoundError as exc:
+    except OSError as exc:
         raise ValueError(
-            "search-youtube: yt-dlp is not installed; YouTube is unavailable"
+            f"search-youtube: yt-dlp could not run ({exc}); YouTube is unavailable"
         ) from exc
     if result.returncode != 0:
         tail = " | ".join((result.stderr or "").strip().splitlines()[-3:])
@@ -3380,7 +3380,9 @@ def _cli() -> int:
         return _done(autolog=False)
 
     def _handle_search_youtube(args):
-        channels = {} if args.no_filter else None
+        # Loaded outside the guard below: a bad allowlist file is not "YouTube
+        # unavailable".
+        channels = {} if args.no_filter else load_channel_allowlist()
         try:
             result = search_youtube(args.query, channels=channels, limit=args.limit)
         except ValueError as exc:

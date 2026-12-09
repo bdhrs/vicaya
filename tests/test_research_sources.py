@@ -597,6 +597,19 @@ class TestSearchYouTube:
         with pytest.raises(ValueError, match="timed out"):
             search_youtube("jhana", channels={})
 
+    @pytest.mark.parametrize("error", [FileNotFoundError, PermissionError])
+    def test_tool_that_cannot_run_raises_instead_of_a_traceback(
+        self, monkeypatch, error
+    ):
+        from tools.research_sources import search_youtube
+
+        def boom(*a, **k):
+            raise error("yt-dlp")
+
+        monkeypatch.setattr("tools.research_sources.subprocess.run", boom)
+        with pytest.raises(ValueError, match="could not run"):
+            search_youtube("jhana", channels={})
+
     def test_failed_exit_raises_with_error_text(self, monkeypatch):
         from tools.research_sources import search_youtube
 
