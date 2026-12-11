@@ -64,7 +64,7 @@ lf-dups *args:
 migrate-env *args:
     uv run scripts/migrate_env.py {{args}}
 
-# Symlink every skill under skill/ into every coding agent installed on this machine (Claude Code, opencode, agy, Pi, Codex, …) plus their command stubs, and the Pi `vicaya-reviewer` agent. Content auto-updates via the symlink; re-run to pick up newly added skills.
+# Symlink every skill under skill/ into every coding agent installed on this machine (Claude Code, opencode, agy, omp, Pi, Codex, …) plus their command stubs, and the Pi `vicaya-reviewer` agent. Content auto-updates via the symlink; re-run to pick up newly added skills and drop links to renamed or removed ones.
 sync:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -73,7 +73,8 @@ sync:
 
     # ~/.agents/skills is the shared hub: opencode (~/.config/opencode/skills) and
     # agy (~/.gemini/antigravity-cli/skills) are symlinks to it, so one link there
-    # registers the skill in both.
+    # registers the skill in both. omp reads the hub directly, so it needs no
+    # entry of its own here.
     skills_dirs=(
         "$HOME/.claude/skills"
         "$HOME/.agents/skills"
@@ -85,6 +86,27 @@ sync:
     )
     oc_commands="$HOME/.config/opencode/commands"
 
+    # A skill, stub or agent that is renamed or removed leaves its old link
+    # behind. Drop this recipe's dead links, and only those: a link named after
+    # its own target under $2 that the loop below would not make again. $3,
+    # when given, is a file the target must hold — SKILL.md for skills. Other
+    # tools' links, real directories and hand-made aliases are not ours.
+    prune() {
+        local link target
+        for link in "$1"/*; do
+            [ -L "$link" ] || continue
+            target="$(readlink "$link")"
+            [ "$target" = "$2/$(basename "$link")" ] || continue
+            if [ -n "${3:-}" ]; then
+                [ -f "$target/$3" ] && continue
+            else
+                [ -e "$target" ] && continue
+            fi
+            rm "$link"
+            echo "removed stale link: $link -> $target"
+        done
+    }
+
     linked=()
     for d in "${skills_dirs[@]}"; do
         # Only touch agents that are actually installed — a missing parent means
@@ -92,8 +114,15 @@ sync:
         # leave litter that looks like a real install.
         [ -d "$(dirname "$d")" ] || continue
         mkdir -p "$d"
+        prune "$d" "$src" SKILL.md
         linked+=("$d")
     done
+
+    # The stub links are made per skill below; their dead ones go here, once.
+    if [ -d "$(dirname "$oc_commands")" ]; then
+        mkdir -p "$oc_commands"
+        prune "$oc_commands" "$oc_stubs"
+    fi
 
     for dir in "$src"/*/; do
         name="$(basename "$dir")"
@@ -120,6 +149,7 @@ sync:
     pi_agents="$HOME/.pi/agent/agents"
     if [ -d "$(dirname "$pi_agents")" ]; then
         mkdir -p "$pi_agents"
+        prune "$pi_agents" "$(pwd)/config/pi/agents"
         for agent in "$(pwd)"/config/pi/agents/*.md; do
             ln -sfn "$agent" "$pi_agents/$(basename "$agent")"
             echo "synced pi agent: $(basename "$agent" .md)"
