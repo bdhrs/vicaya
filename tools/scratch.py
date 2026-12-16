@@ -712,7 +712,15 @@ def scratch_gate(phase: str, scratch: Path | None = None) -> dict:
                                 "read it once (`--chars 1500` is enough), then "
                                 "give the rejection a real reason or use the "
                                 "source. The ids are handles for this run only: "
-                                "the note names each book by title and author."
+                                "the note names each book by title and author. "
+                                "Each entry's `line` is the text that triggered "
+                                "it, and `documents` says which id is which book. "
+                                "A read counts only when a `read-library` call "
+                                "for this run is logged in its dossier: a read "
+                                "through another tool, or a call made without "
+                                "this run pinned "
+                                "(`VICAYA_SCRATCH=data/scratch/<slug>.md`), is "
+                                "not counted, so repeat it with the pin."
                             ),
                         }
     # For gather phases and the Phase 6 cross-check, require at least one real
@@ -1746,6 +1754,11 @@ _NOT_USED_SECTION_RE = _re.compile(
 )
 
 
+# A clause ends at a full stop or semicolon before a capital, bracket, quote or
+# emphasis mark; a lower-case word after the stop ("snippet only.") stays in it.
+_CLAUSE_SPLIT_RE = _re.compile(r'(?<=[.!?;])\s+(?=[A-Z\[*_"“(])')
+
+
 def unread_library_citations(
     note_text: str, dossier_text: str, index: Path | None = None
 ) -> dict:
@@ -1773,7 +1786,9 @@ def unread_library_citations(
     Each list holds `{"book": <title>, "read_library": [<document_id>, …]}`:
     the title to fix in the note, and the ids this run can pass to
     `read-library`. The ids are handles inside this run only; a note never
-    carries them.
+    carries them. `documents` pairs each id with the title logged for it, and
+    `line` holds the text that triggered a flagged or rejected entry (cut to
+    160 characters), so a row naming several books shows which id is which.
     """
     from tools.library_folders import extraction_succeeded
 
@@ -1806,8 +1821,18 @@ def unread_library_citations(
                 ids |= _hits_cited(footnotes[label], names, docs, index_text)
         return ids
 
-    def entry(book: str, ids: set[int]) -> dict:
-        return {"book": book, "read_library": sorted(ids & readable)}
+    def entry(book: str, ids: set[int], line: str | None = None) -> dict:
+        found = sorted(ids & readable)
+        result: dict = {
+            "book": book,
+            "read_library": found,
+            "documents": [
+                {"document_id": d, "title": _book_label(docs[d])} for d in found
+            ],
+        }
+        if line:
+            result["line"] = line.strip()[:160]
+        return result
 
     try:
         body = _NOT_USED_SECTION_RE.sub("", note_text)
@@ -1822,20 +1847,42 @@ def unread_library_citations(
                 cited_not_read.append(entry(citation, ids))
 
         flagged: dict[str, set[int]] = {}
+        flagged_line: dict[str, str] = {}
+
+        def flag(clause: str, ids: set[int]) -> None:
+            for d in ids & readable:
+                label = _book_label(docs[d])
+                flagged.setdefault(label, set()).add(d)
+                flagged_line.setdefault(label, clause)
+
+        def blamed(line: str, flag_re: _re.Pattern[str]) -> list[tuple[str, set[int]]]:
+            # A flag phrase blames the books named in its own clause, so a book
+            # read earlier in the paragraph is not flagged for another book's
+            # claim. When no flagged clause names a book (a footnote definition
+            # whose title and flag sit in different sentences), the whole line
+            # is blamed, as before.
+            pairs = [
+                (clause, named_in(clause))
+                for clause in _CLAUSE_SPLIT_RE.split(line)
+                if flag_re.search(clause)
+            ]
+            if any(ids for _, ids in pairs):
+                return pairs
+            return [(line, named_in(line))]
+
         for line in note_text.splitlines():
             if _MOUNT_FLAG_RE.search(line):
-                for d in named_in(line) & readable:
-                    flagged.setdefault(_book_label(docs[d]), set()).add(d)
+                for clause, ids in blamed(line, _MOUNT_FLAG_RE):
+                    flag(clause, ids)
         # "Snippet-only" is a claim about the run; "not read" and "unread" are
         # also ordinary English ("Gombrich does not read anattā as …"), so they
         # flag only a book this run did not read.
         for line in body.splitlines():
             if not _UNREAD_FLAG_RE.search(line) or _MOUNT_FLAG_RE.search(line):
                 continue
-            strong = _SNIPPET_FLAG_RE.search(line)
-            for d in named_in(line) & readable:
-                if strong or d not in read:
-                    flagged.setdefault(_book_label(docs[d]), set()).add(d)
+            for clause, ids in blamed(line, _UNREAD_FLAG_RE):
+                strong = _SNIPPET_FLAG_RE.search(clause)
+                flag(clause, {d for d in ids if strong or d not in read})
 
         rejected_unread = []
         for row, first_cell in _not_used_rows(note_text):
@@ -1859,13 +1906,14 @@ def unread_library_citations(
                     and not ids & read
                     and not _read_under_own_author(label, names, read)
                 ):
-                    rejected_unread.append(entry(label, ids))
+                    rejected_unread.append(entry(label, ids, part))
     finally:
         index_text.close()
     return {
         "cited_not_read": cited_not_read,
         "flagged_unread_but_readable": [
-            entry(book, ids) for book, ids in sorted(flagged.items())
+            entry(book, ids, flagged_line.get(book))
+            for book, ids in sorted(flagged.items())
         ],
         "rejected_unread": rejected_unread,
     }

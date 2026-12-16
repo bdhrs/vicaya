@@ -3066,6 +3066,122 @@ class TestScratchDossier:
 
         assert [e["read_library"] for e in result["rejected_unread"]] == [[322]]
 
+    @classmethod
+    def _studies(cls):
+        return [
+            cls._real_hit(
+                doc_id,
+                f"Bodhirasa eBook Library/Ann Author/{name} Studies ({doc_id})/"
+                f"{name} Studies - Ann Author.epub",
+            )
+            for doc_id, name in ((911, "Alpha"), (912, "Beta"), (913, "Gamma"))
+        ]
+
+    def test_unread_library_citations_a_flag_blames_only_the_book_in_its_clause(self):
+        from tools.scratch import unread_library_citations
+
+        dessein = self._real_hit(
+            901,
+            "Bodhirasa eBook Library/Bart Dessein/Dessein Book Alpha (901)/"
+            "Dessein Book Alpha - Bart Dessein.epub",
+        )
+        suen = self._real_hit(
+            902,
+            "Bodhirasa eBook Library/Wai Suen/Suen Book Beta (902)/"
+            "Suen Book Beta - Wai Suen.epub",
+        )
+        note = (
+            "Dessein's *Dessein Book Alpha* could not be read in the time "
+            "available. Suen's *Suen Book Beta* argues the opposite view.\n"
+        )
+        dossier = self._library_dossier(read_ids=(902,), extra_hits=[dessein, suen])
+
+        result = unread_library_citations(note, dossier)
+
+        assert [e["read_library"] for e in result["flagged_unread_but_readable"]] == [
+            [901]
+        ]
+
+    def test_unread_library_citations_a_flag_clause_naming_no_book_blames_the_line(
+        self,
+    ):
+        from tools.scratch import unread_library_citations
+
+        dessein = self._real_hit(
+            901,
+            "Bodhirasa eBook Library/Bart Dessein/Dessein Book Alpha (901)/"
+            "Dessein Book Alpha - Bart Dessein.epub",
+        )
+        note = "Dessein's *Dessein Book Alpha* was consulted. Snippet only.\n"
+
+        result = unread_library_citations(
+            note, self._library_dossier(extra_hits=[dessein])
+        )
+
+        assert [e["read_library"] for e in result["flagged_unread_but_readable"]] == [
+            [901]
+        ]
+
+    def test_unread_library_citations_entry_names_its_line_and_each_document(self):
+        from tools.scratch import unread_library_citations
+
+        note = (
+            "## Sources Investigated, Not Used\n"
+            "| Author, *Alpha Studies*, *Beta Studies*, *Gamma Studies* | T3 | "
+            "not read |\n"
+        )
+
+        result = unread_library_citations(
+            note, self._library_dossier(extra_hits=self._studies())
+        )
+
+        (entry,) = result["rejected_unread"]
+        assert entry["read_library"] == [911, 912, 913]
+        assert [d["title"] for d in entry["documents"]] == [
+            "Alpha Studies - Ann Author",
+            "Beta Studies - Ann Author",
+            "Gamma Studies - Ann Author",
+        ]
+        assert entry["line"].startswith("Author, *Alpha Studies*")
+
+    def test_phase_7_gate_message_says_what_counts_as_a_read(
+        self, tmp_path, monkeypatch
+    ):
+        from tools.research_sources import (
+            scratch_gate,
+            scratch_init,
+            scratch_log,
+            scratch_self_audit,
+        )
+
+        monkeypatch.setattr("tools.scratch._SCRATCH_DIR", tmp_path)
+        path = scratch_init("test-unread-gate-message")
+        note = tmp_path / "fake_note.md"
+        note.write_text(
+            "## Sources Investigated, Not Used\n"
+            "| Satipaṭṭhāna: The Direct Path to Realization — Bhikkhu Anālayo | "
+            "T3 | snippets only |\n",
+            encoding="utf-8",
+        )
+        text = path.read_text(encoding="utf-8").replace(
+            "**Vault note:** <set at Phase 7>", f"**Vault note:** {note}"
+        )
+        path.write_text(text + self._library_dossier(), encoding="utf-8")
+        monkeypatch.setenv("VICAYA_SCRATCH", str(path))
+        _cp = ("1", "2", "2.5", "3", "3b", "4", "4b", "4c", "6")
+        for phase in ("0", "1", "2", "2.5", "3", "3b", "4", "4b", "4c", "5", "6"):
+            if phase in _cp:
+                scratch_log(phase, "search-canon", summary=f"hit in {phase}")
+            assert scratch_gate(phase)["ok"]
+        assert scratch_self_audit(answers=["none"] * 6)["ok"]
+
+        result = scratch_gate("7")
+
+        assert result["ok"] is False
+        assert [e["read_library"] for e in result["rejected_unread"]] == [[322]]
+        assert "VICAYA_SCRATCH=data/scratch/<slug>.md" in result["message"]
+        assert "another tool" in result["message"]
+
     def test_unread_library_citations_text_lookup_respects_the_cited_volume(
         self, tmp_path
     ):
