@@ -234,6 +234,72 @@ def test_quote_from_a_continuation_row_matches_its_paragraph(canon_db: Path) -> 
     assert result["findings"] == []
 
 
+def _indented_note(quote: str, para: str = "60") -> str:
+    return (
+        "## Canon Evidence (T1)\n\n"
+        f"- **MN56 Upālisuttaṃ para {para}**\n\n"
+        f"    > {quote}[^s0202m-{para}]\n\n"
+        f"[^s0202m-{para}]: MN56 Upālisuttaṃ para {para} — db: s0202m_mul, para {para}\n"
+    )
+
+
+def _labelled_note(label: str, indent: str = "    ") -> str:
+    return (
+        "## Canon Evidence (T1)\n\n"
+        f"- **{label}** — a summary of the passage\n\n"
+        f"{indent}> {_CONTINUATION_QUOTE}\n"
+    )
+
+
+def test_indented_quote_is_paired_with_its_bullet_label(canon_db: Path) -> None:
+    result = check_quotes(_labelled_note("s0202m_mul para 60"), canon_db)
+
+    assert result["checked"] == 1
+    assert result["findings"] == []
+    assert result["unpaired"] == 0
+
+
+def test_indented_quote_under_a_wrong_bullet_label_is_reported(
+    canon_db: Path,
+) -> None:
+    result = check_quotes(_labelled_note("s0202m_mul para 61"), canon_db)
+
+    assert [(f["verdict"], f["found_in"]) for f in result["findings"]] == [
+        ("in-other-paragraph", ["60"])
+    ]
+
+
+def test_bullet_label_without_a_paragraph_leaves_the_quote_unpaired(
+    canon_db: Path,
+) -> None:
+    result = check_quotes(_labelled_note("s0202m_mul"), canon_db)
+
+    assert result["checked"] == 0
+    assert result["unpaired"] == 1
+
+
+def test_flat_quote_under_a_bullet_label_is_not_borrowed(canon_db: Path) -> None:
+    result = check_quotes(_labelled_note("s0202m_mul para 60", indent=""), canon_db)
+
+    assert result["checked"] == 0
+    assert result["unpaired"] == 1
+
+
+def test_quote_indented_under_a_bullet_is_tested(canon_db: Path) -> None:
+    result = check_quotes(_indented_note(_CONTINUATION_QUOTE), canon_db)
+
+    assert result["checked"] == 1
+    assert result["findings"] == []
+
+
+def test_wrong_quote_indented_under_a_bullet_is_reported(canon_db: Path) -> None:
+    result = check_quotes(_indented_note(_CONTINUATION_QUOTE, para="61"), canon_db)
+
+    assert [(f["verdict"], f["found_in"]) for f in result["findings"]] == [
+        ("in-other-paragraph", ["60"])
+    ]
+
+
 def test_quote_cited_to_the_wrong_paragraph_names_the_right_one(
     canon_db: Path,
 ) -> None:

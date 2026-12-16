@@ -255,10 +255,17 @@ def _quote_runs(lines: list[str]) -> list[list[dict]]:
     run: list[dict] = []
     block: dict | None = None
     for index, line in enumerate(lines):
-        if line.startswith(">"):
-            text = line[1:].strip()
+        # A blockquote nested under a list item is indented; the note
+        # validator already counts it, so the quote check must test it too.
+        quoted = line.lstrip()
+        if quoted.startswith(">"):
+            text = quoted[1:].strip()
             if block is None:
-                block = {"line": index, "text": text}
+                block = {
+                    "line": index,
+                    "text": text,
+                    "indented": line[:1] in (" ", "\t"),
+                }
                 run.append(block)
             else:
                 block["text"] += " " + text
@@ -327,6 +334,32 @@ def _unpaired_hint(lines: list[str], run: list[dict], known: set[str]) -> str:
         "no db: footnote on the quote, its translation, or the bold label "
         "line above it; add [^id] at the end of the quote"
     )
+
+
+def _bullet_label_locator(
+    lines: list[str],
+    run: list[dict],
+    block: dict,
+    dpd_db: Path | None,
+    code_cache: dict,
+) -> dict | None:
+    """The table and paragraphs named by the bold bullet label above an indented quote.
+
+    Only an indented quote qualifies, and only when the label resolves to both
+    a table and paragraph numbers; anything less stays unpaired.
+    """
+    if not block["indented"]:
+        return None
+    index = run[0]["line"] - 1
+    while index >= 0 and not lines[index].strip():
+        index -= 1
+    label = _BULLET_LABEL_RE.match(lines[index]) if index >= 0 else None
+    if label is None:
+        return None
+    locator = _label_locator(label.group(2).strip(), dpd_db, code_cache)
+    if locator["table"] is None or not locator["numbers"]:
+        return None
+    return locator
 
 
 def _block_marker(run: list[dict], k: int, known: set[str]) -> str | None:
@@ -651,6 +684,22 @@ def check_quotes(
                     continue
                 marker = _block_marker(run, k, known) or label_marker
                 if marker is None:
+                    # An indented quote sits under a bold list-item label that
+                    # names its sutta and paragraph, as the template bullets do.
+                    locator = _bullet_label_locator(
+                        lines, run, block, dpd_db, code_cache
+                    )
+                    if locator is not None and judge(
+                        fragments,
+                        locator["table"],
+                        locator["numbers"],
+                        {
+                            "line": block["line"] + 1,
+                            "quote": _QUOTE_LABEL_RE.sub("", text)[:80],
+                        },
+                    ):
+                        checked += 1
+                        continue
                     note_unpaired(block, _unpaired_hint(lines, run, known))
                     continue
                 if marker in id_defs:
