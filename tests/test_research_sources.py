@@ -1459,6 +1459,30 @@ class TestVaultPathResolution:
         assert rs._cli() == 0
         assert "note not found" not in capsys.readouterr().out
 
+    def test_apply_edits_accepts_vault_relative_path(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        import io
+
+        import tools.research_sources as rs
+
+        vault = tmp_path / "vault"
+        (vault / "Vicaya").mkdir(parents=True)
+        note = vault / "Vicaya" / "note.md"
+        note.write_text("alpha beta\n", encoding="utf-8")
+        monkeypatch.setenv("VICAYA_VAULT_PATH", str(vault))
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(
+            sys, "stdin", io.StringIO('[{"old": "alpha", "new": "ALPHA"}]')
+        )
+        monkeypatch.setattr(
+            sys, "argv", ["research_sources.py", "apply-edits", "Vicaya/note.md"]
+        )
+
+        assert rs._cli() == 0
+        assert note.read_text(encoding="utf-8") == "ALPHA beta\n"
+        assert "cannot read" not in capsys.readouterr().out
+
     def test_check_citation_shape_missing_note_hints_at_path_forms(
         self, tmp_path, monkeypatch, capsys
     ):

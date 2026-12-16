@@ -3833,7 +3833,7 @@ def _cli() -> int:
             edits = None
             print(f"error: stdin is not valid JSON: {exc}", file=sys.stderr)
         result = (
-            apply_edits(Path(args.file), edits)
+            apply_edits(resolve_vault_path(args.file), edits)
             if edits is not None
             else {"ok": False, "error": "stdin is not valid JSON"}
         )
