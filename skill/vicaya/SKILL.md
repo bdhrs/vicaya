@@ -1991,7 +1991,7 @@ Give it the polished question and the Phase 5 draft file path (`data/scratch/<sl
 
 - **Claude Code:** an `Agent` sub-agent with Bash plus the read tools (no Edit/Write/NotebookEdit).
 - **pi:** the `vicaya-reviewer` agent (read, grep, find, ls, bash), installed into `~/.pi/agent/agents/` by `just sync`. Never pi's own `reviewer` (no shell) or `scout` (a code-recon persona). If the `subagent` tool is unavailable or aborts, run it as a background process instead: `pi -p --no-session --tools read,grep,find,ls,bash "<prompt>"` with `run_in_background`, never in the foreground.
-- **Any harness:** name an output file in the prompt, `data/scratch/<slug>-shared/reviewer-findings.md`, and require the reviewer to append each finding as it goes. A `pi -p` reviewer writes stdout only on a clean exit, and two real runs lost 17 and 28 minutes to a reviewer that never returned. If that file has not grown for 10 minutes, stop the reviewer and run the six checks inline yourself with the helpers.
+- **Any harness:** name an output file in the prompt, `data/scratch/<slug>-shared/reviewer-findings.md`, and require the reviewer to append each finding as it goes. A `pi -p` reviewer writes stdout only on a clean exit, and two real runs lost 17 and 28 minutes to a reviewer that never returned. If that file has not grown for 10 minutes (a progress line counts as growth), stop the reviewer and run the six checks inline yourself with the helpers. A reviewer that stops on a provider limit message counts as stalled: run the six checks inline, or use a reviewer on another provider. Do not retry the same one.
 - **No shell-capable reviewer at all** (a host that only offers file-tool agents): run the six checks inline. A reviewer that cannot run `resolve-citation` may only *raise* doubts; you settle each one with the helpers before it counts as a finding.
 
 ```text
@@ -2013,6 +2013,7 @@ You have the canon helpers. USE THEM — this is the whole reason you exist:
 
 If you cannot run these commands, say so in the first line of your report and stop.
 Append each finding to <output file> as soon as you have it.
+First write one line, STARTED. After each of the six checks, append one line: "check N: no issue", or its findings. Do this even when you have nothing to report.
 
 Rules:
 1. CHECK, do not reason. Every citation you doubt, resolve it before reporting it.
