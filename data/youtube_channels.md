@@ -149,6 +149,11 @@ Prune dead links periodically.
 - Bhikkhu Samahita
 - Maggasekha
 - Unlocking Buddhism
+- Dhamma Gems
+- Dhamma Chakra Wheel of the Dharma
+- Metta Vipassana Way
+- Talks by Delson Armstrong
+- Freedom thru Buddhism
 
 ## excluded
 - CRYSTAL
