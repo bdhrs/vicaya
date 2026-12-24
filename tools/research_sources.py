@@ -265,12 +265,17 @@ def _normalise_for_match(text: str) -> str:
     and capitalise sentence-initial words. Raw LIKE silently misses all of
     these — "evaṃ me sutaṃ" matches 123 rows raw but 460 normalised.
     """
+    return _clean_for_match(text).casefold()
+
+
+def _clean_for_match(text: str) -> str:
+    """`_normalise_for_match` without the case folding, for text to display."""
     import unicodedata
 
     text = unicodedata.normalize("NFC", text)
     text = _TAG_RE.sub("", text)
     text = text.replace("ṁ", "ṃ").replace("ŋ", "ṃ")
-    return _WS_RE.sub(" ", text).strip().casefold()
+    return _WS_RE.sub(" ", text).strip()
 
 
 def _match_normalised(text, needle: str) -> bool:
@@ -1480,8 +1485,12 @@ def search_sanskrit(
     folder: str | None = None,
     path: Path | None = None,
     limit: int = 20,
+    centre: bool = False,
 ) -> list[VaultHit]:
     """Fixed-string grep across the local GRETIL corpus (.htm files, Unicode IAST).
+
+    A snippet is the first 300 characters of the line, which can miss a match
+    further on; `centre=True` returns the text around the match instead.
 
     Use `Path(hit.path).stem` to derive the text name from the file path
     (e.g. `avs___u.htm` → `avs___u`). Files contain IAST text with light HTML
@@ -1513,7 +1522,7 @@ def search_sanskrit(
         if len(parts) < 3:
             continue
         hit_path, lineno, text = parts
-        snippet = text.strip()
+        snippet = _around_match(text, query) if centre else text.strip()
         if len(snippet) > 300:
             snippet = snippet[:297] + "..."
         try:
@@ -3288,6 +3297,101 @@ def _compact(obj, maxlen: int = _QUIET_MAXLEN) -> Any:
     return obj
 
 
+_BRIEF_SIDE = 60
+_BRIEF_LINES_PER_NOTE = 3
+
+
+def _bare(text: str) -> str:
+    """`text` without diacritics, one character for each, so offsets still hold."""
+    import unicodedata
+
+    return "".join(unicodedata.normalize("NFD", char)[0] for char in text)
+
+
+def _around_match(text: str, query: str, side: int = _BRIEF_SIDE) -> str:
+    """The first match of `query` in `text` with `side` characters around it.
+
+    Obsidian ignores diacritics ("jhana" finds "jhāna"), so a query that is not
+    there as spelled is looked for without them. It also matches separate words;
+    then the start of the text is returned, marked as such.
+    """
+    shown = _clean_for_match(text)
+    folded = shown.casefold()
+    if len(folded) != len(shown):  # rare letters fold to two; keep offsets valid
+        shown = folded
+    needle = _normalise_for_match(query)
+    if needle not in folded:
+        folded, needle = _bare(folded), _bare(needle)
+    at = folded.find(needle)
+    if at < 0:
+        return f"[match not shown] {shown[: 2 * side]}"
+    lo, hi = max(0, at - side), at + len(needle) + side
+    count = folded.count(needle)
+    return (
+        ("…" if lo else "")
+        + shown[lo:hi]
+        + ("…" if hi < len(shown) else "")
+        + (f" (×{count})" if count > 1 else "")
+    )
+
+
+def _brief(cmd: str, query: str, result, limit: int, lang: str = "any") -> str:
+    """Plain-text ``--brief`` view: one line per hit, centred, grouped by source.
+
+    `result` is what the search returned: a list of `CanonHit` or `VaultHit`,
+    or the `search_chinese` dict. Only vault notes are capped, at
+    `_BRIEF_LINES_PER_NOTE` lines each, with the rest counted. `lang` is the
+    language a canon search was limited to.
+    """
+    hits = result["hits"] if isinstance(result, dict) else result
+    # Obsidian takes a quoted phrase; the quotes are not part of the text.
+    wanted = query.strip('"') if cmd == "search-vault" else query
+    groups: dict[str, list[str]] = {}
+    for hit in hits:
+        if isinstance(hit, CanonHit):
+            source, place = hit.book_code, hit.paranum
+            in_pali = lang != "english" and _match_normalised(
+                hit.pali, _normalise_for_match(query)
+            )
+            text = _around_match(hit.pali if in_pali else hit.english, query)
+        elif isinstance(hit, VaultHit):
+            source = hit.path if cmd == "search-vault" else Path(hit.path).stem
+            place = str(hit.line or "?")
+            # Sanskrit snippets arrive already centred.
+            text = (
+                _around_match(hit.snippet, wanted)
+                if cmd == "search-vault"
+                else hit.snippet
+            )
+        else:
+            source = f"{hit['id']} {hit['title']}"
+            place = f"{hit['vol']} {hit['line']}"
+            text = hit["snippet"]
+        groups.setdefault(source, []).append(f"  {place}: {text}")
+
+    header = f'{cmd} "{query}": {len(hits)} hits in {len(groups)} sources'
+    if len(hits) >= limit:
+        header += f" (stopped at --limit {limit}: there may be more)"
+    lines = [header]
+    if isinstance(result, dict):
+        counts = "; ".join(
+            f"{t['id']} {t['title']} {t['count']}" for t in result["by_text"]
+        )
+        lines.append(
+            f"All matches: {result['total_hits']} in {result['total_texts']} texts"
+            + (f": {counts}" if counts else "")
+        )
+        if len(result["by_text"]) < result["total_texts"]:
+            lines.append(f"(only the top {len(result['by_text'])} texts are named)")
+    for source, found in groups.items():
+        lines.append(source)
+        cap = _BRIEF_LINES_PER_NOTE if cmd == "search-vault" else len(found)
+        lines += found[:cap]
+        if len(found) > cap:
+            lines.append(f"  +{len(found) - cap} more")
+    return "\n".join(lines)
+
+
 def _dump(obj, quiet: bool = False) -> None:
     import sys
     from dataclasses import asdict, is_dataclass
@@ -3334,6 +3438,13 @@ def _cli() -> int:
     ) -> tuple[int, list[str], object, bool]:
         return exit_code, autolog_argv or [], result_for_autolog, autolog
 
+    def _show(args, result) -> None:
+        if args.brief:
+            lang = getattr(args, "lang", "any")
+            print(_brief(args.cmd, args.query, result, args.limit, lang))
+        else:
+            _dump(result, quiet=args.quiet)
+
     def _handle_search_vault(args):
         result = search_vault(args.query, folder=args.folder, limit=args.limit)
         argv = (
@@ -3341,7 +3452,7 @@ def _cli() -> int:
             + (["--folder", args.folder] if args.folder else [])
             + ["--limit", str(args.limit)]
         )
-        _dump(result, quiet=getattr(args, "quiet", False))
+        _show(args, result)
         return _done(argv, result)
 
     def _handle_search_canon(args):
@@ -3356,7 +3467,7 @@ def _cli() -> int:
             + (["--books"] + list(args.books) if args.books else [])
             + ["--lang", args.lang, "--limit", str(args.limit)]
         )
-        _dump(result, quiet=getattr(args, "quiet", False))
+        _show(args, result)
         return _done(argv, result)
 
     def _handle_resolve_citation(args):
@@ -3464,13 +3575,15 @@ def _cli() -> int:
         return _done(argv, result)
 
     def _handle_search_sanskrit(args):
-        result = search_sanskrit(args.query, folder=args.folder, limit=args.limit)
+        result = search_sanskrit(
+            args.query, folder=args.folder, limit=args.limit, centre=args.brief
+        )
         argv = (
             [args.query]
             + (["--folder", args.folder] if args.folder else [])
             + ["--limit", str(args.limit)]
         )
-        _dump(result, quiet=getattr(args, "quiet", False))
+        _show(args, result)
         return _done(argv, result)
 
     def _handle_search_chinese(args):
@@ -3491,7 +3604,7 @@ def _cli() -> int:
             )
             + ["--limit", str(args.limit)]
         )
-        _dump(result, quiet=getattr(args, "quiet", False))
+        _show(args, result)
         return _done(argv, result)
 
     def _handle_search_84000(args):
@@ -3982,6 +4095,10 @@ def _cli() -> int:
         "is still written to the scratch dossier — use in gather sub-agents to "
         "keep context small."
     )
+    _BRIEF_HELP = (
+        "Plain text instead of JSON: one line per hit, centred on the match and "
+        "grouped by source. Takes precedence over --quiet."
+    )
     _QUIET_NOOP_HELP = (
         "Accepted so one call template fits every command; no effect here."
     )
@@ -4000,6 +4117,7 @@ def _cli() -> int:
     pv.add_argument("--folder", default=None)
     pv.add_argument("--limit", type=int, default=20)
     pv.add_argument("--quiet", action="store_true", help=_QUIET_HELP)
+    pv.add_argument("--brief", action="store_true", help=_BRIEF_HELP)
     pv.set_defaults(func=_handle_search_vault)
 
     pc = sub.add_parser("search-canon")
@@ -4013,6 +4131,7 @@ def _cli() -> int:
     pc.add_argument("--lang", choices=["pali", "english", "any"], default="pali")
     pc.add_argument("--limit", type=int, default=20)
     pc.add_argument("--quiet", action="store_true", help=_QUIET_HELP)
+    pc.add_argument("--brief", action="store_true", help=_BRIEF_HELP)
     pc.set_defaults(func=_handle_search_canon)
 
     pr = sub.add_parser("resolve-citation")
@@ -4127,6 +4246,7 @@ def _cli() -> int:
     )
     pss.add_argument("--limit", type=int, default=20)
     pss.add_argument("--quiet", action="store_true", help=_QUIET_HELP)
+    pss.add_argument("--brief", action="store_true", help=_BRIEF_HELP)
     pss.set_defaults(func=_handle_search_sanskrit)
 
     pcb = sub.add_parser(
@@ -4146,6 +4266,7 @@ def _cli() -> int:
     )
     pcb.add_argument("--limit", type=int, default=20)
     pcb.add_argument("--quiet", action="store_true", help=_QUIET_HELP)
+    pcb.add_argument("--brief", action="store_true", help=_BRIEF_HELP)
     pcb.set_defaults(func=_handle_search_chinese)
 
     p84 = sub.add_parser(

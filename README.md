@@ -10,6 +10,8 @@ Three commands handle research at different depths:
 
 All three are invoked as slash commands inside Claude Code, OpenCode, or any agent that reads a Markdown skill file. `/vicaya` runs as a single orchestrating session that delegates evidence-gathering phases to sub-agents — each sub-agent writes findings to a shared scratch file, keeping the main session's context clear for synthesis and review. `skill/vicaya/SKILL.md` is the behavioral source of truth for all three. For periodic maintenance, use `/vicaya-improve` to process run retrospectives into the improvement backlog.
 
+If an old note is too unclear to ask a question from, `/vicaya-seed <note>` finds its source, offers research options, and after you choose writes ready `/vicaya` prompts into `data/research-queue.md` (private, not in git). With no note, `/vicaya-seed` checks which of those prompts are not researched yet and suggests the next one. It never does the research.
+
 A separate command, `/vicaya-digest <topic>`, is not a research note — it's a short (~1200-word), plain-English quick-study essay on any topic, modeled on the 1960s Monarch Notes/CliffsNotes study-guide pamphlets. No inline citations, just a further-reading link list at the end; saved into your vault under `Vicaya Digest/`.
 
 ## Sources
@@ -523,6 +525,7 @@ ln -sf "$(pwd)/skill/vicaya" ~/.agents/skills/vicaya
 ln -sf "$(pwd)/skill/vicaya-improve" ~/.agents/skills/vicaya-improve
 ln -sf "$(pwd)/skill/vicaya-pre" ~/.agents/skills/vicaya-pre
 ln -sf "$(pwd)/skill/vicaya-quick" ~/.agents/skills/vicaya-quick
+ln -sf "$(pwd)/skill/vicaya-seed" ~/.agents/skills/vicaya-seed
 ln -sf "$(pwd)/skill/vicaya-align" ~/.agents/skills/vicaya-align
 ln -sf "$(pwd)/skill/vicaya-digest" ~/.agents/skills/vicaya-digest
 ln -sf "$(pwd)/skill/vicaya-pdf" ~/.agents/skills/vicaya-pdf
@@ -537,6 +540,7 @@ ln -sf "$(pwd)/skill/vicaya" ~/.claude/skills/vicaya
 ln -sf "$(pwd)/skill/vicaya-improve" ~/.claude/skills/vicaya-improve
 ln -sf "$(pwd)/skill/vicaya-pre" ~/.claude/skills/vicaya-pre
 ln -sf "$(pwd)/skill/vicaya-quick" ~/.claude/skills/vicaya-quick
+ln -sf "$(pwd)/skill/vicaya-seed" ~/.claude/skills/vicaya-seed
 ln -sf "$(pwd)/skill/vicaya-align" ~/.claude/skills/vicaya-align
 ln -sf "$(pwd)/skill/vicaya-digest" ~/.claude/skills/vicaya-digest
 ln -sf "$(pwd)/skill/vicaya-pdf" ~/.claude/skills/vicaya-pdf
@@ -551,6 +555,7 @@ ls ~/.agents/skills/vicaya/SKILL.md
 ls ~/.agents/skills/vicaya-improve/SKILL.md
 ls ~/.agents/skills/vicaya-pre/SKILL.md
 ls ~/.agents/skills/vicaya-quick/SKILL.md
+ls ~/.agents/skills/vicaya-seed/SKILL.md
 ls ~/.agents/skills/vicaya-align/SKILL.md
 ls ~/.agents/skills/vicaya-digest/SKILL.md
 ls ~/.agents/skills/vicaya-pdf/SKILL.md
@@ -563,6 +568,7 @@ ls ~/.claude/skills/vicaya/SKILL.md
 ls ~/.claude/skills/vicaya-improve/SKILL.md
 ls ~/.claude/skills/vicaya-pre/SKILL.md
 ls ~/.claude/skills/vicaya-quick/SKILL.md
+ls ~/.claude/skills/vicaya-seed/SKILL.md
 ls ~/.claude/skills/vicaya-align/SKILL.md
 ls ~/.claude/skills/vicaya-digest/SKILL.md
 ls ~/.claude/skills/vicaya-pdf/SKILL.md

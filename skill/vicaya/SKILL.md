@@ -2659,6 +2659,8 @@ This sweep belongs to the **orchestrator alone, run once at the very end of Phas
 
 The terminal report has two distinct sections. Keep them separate — conflating them was a recurring bug in prior runs.
 
+**Before the report, close the queue row.** If `data/research-queue.md` exists and this run's question is one of its prompts, set that row's Status to `done: [[<note file name without .md>]]`. Change nothing else in the file.
+
 ### Section 1 — Run summary
 
 - Path of the saved note.

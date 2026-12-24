@@ -16,6 +16,9 @@ Two lighter-weight sibling modes exist: `/vicaya-quick <question>` answers
 directly in chat with citations (no vault note, no gates), and
 `/vicaya-pre <topic>` checks existing vault coverage first to recommend
 which mode fits.
+`/vicaya-seed <note>` turns one unclear old note into ready `/vicaya` prompts
+through a short discussion; with no note it suggests the next queued prompt that
+is not researched yet. It does no research.
 
 ## Who it's for
 A single user: a practitioner with a local Obsidian vault, library folders
