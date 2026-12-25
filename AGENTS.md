@@ -32,6 +32,12 @@ complement the global rules and the canonical `/vicaya` workflow in
 ## Verifying a Fix or Dependency
 - Verify in the interpreter the code actually runs under. This project's venv sets `include-system-site-packages = false`, so a `python3 -c "import x"` success proves nothing about `.venv/bin/python3`.
 
+## Research Sources and Absence Claims
+
+- Before reporting a source as absent or a figure as found, check the search's scope: default filters (such as `search-canon`'s sutta-only default) hide whole collections. Widen to every relevant collection and confirm the scope in the output.
+- Read every hit before dismissing it. A hit that looks off-topic (wrong pitaka, wrong genre) is still evidence for where the material lives.
+- Never settle on a number, rule or citation from a secondary source alone. Verify it against the primary text in the canon before stating it.
+
 ## Measurement Discipline
 - A candidate must never score itself, and figures from different sample slices or administrations do not belong in the same table — least of all selecting a committed threshold.
 - When a zero (zero failures, zero stalls) justifies deleting a safeguard, state the confidence interval. 0/20 has a 95% upper bound of 16%.
