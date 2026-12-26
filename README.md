@@ -14,6 +14,8 @@ If an old note is too unclear to ask a question from, `/vicaya-seed <note>` find
 
 A separate command, `/vicaya-digest <topic>`, is not a research note — it's a short (~1200-word), plain-English quick-study essay on any topic, modeled on the 1960s Monarch Notes/CliffsNotes study-guide pamphlets. No inline citations, just a further-reading link list at the end; saved into your vault under `Vicaya Digest/`.
 
+`/vicaya-doctor` checks the health of this repo and your notes repo (stashes, waiting run reports, PDFs, indexes, skill links). It explains each warning and fixes only what you approve. To run only the check, use `just doctor`. It does not change your files, notes or git state.
+
 ## Sources
 
 Each source is optional — if the tool or path isn't configured it is silently skipped.
@@ -529,6 +531,7 @@ ln -sf "$(pwd)/skill/vicaya-seed" ~/.agents/skills/vicaya-seed
 ln -sf "$(pwd)/skill/vicaya-align" ~/.agents/skills/vicaya-align
 ln -sf "$(pwd)/skill/vicaya-digest" ~/.agents/skills/vicaya-digest
 ln -sf "$(pwd)/skill/vicaya-pdf" ~/.agents/skills/vicaya-pdf
+ln -sf "$(pwd)/skill/vicaya-doctor" ~/.agents/skills/vicaya-doctor
 ln -sf "$(pwd)/skill/vicaya-what-the-suttas-say" ~/.agents/skills/vicaya-what-the-suttas-say
 ```
 
@@ -544,6 +547,7 @@ ln -sf "$(pwd)/skill/vicaya-seed" ~/.claude/skills/vicaya-seed
 ln -sf "$(pwd)/skill/vicaya-align" ~/.claude/skills/vicaya-align
 ln -sf "$(pwd)/skill/vicaya-digest" ~/.claude/skills/vicaya-digest
 ln -sf "$(pwd)/skill/vicaya-pdf" ~/.claude/skills/vicaya-pdf
+ln -sf "$(pwd)/skill/vicaya-doctor" ~/.claude/skills/vicaya-doctor
 ln -sf "$(pwd)/skill/vicaya-what-the-suttas-say" ~/.claude/skills/vicaya-what-the-suttas-say
 ```
 
@@ -559,6 +563,7 @@ ls ~/.agents/skills/vicaya-seed/SKILL.md
 ls ~/.agents/skills/vicaya-align/SKILL.md
 ls ~/.agents/skills/vicaya-digest/SKILL.md
 ls ~/.agents/skills/vicaya-pdf/SKILL.md
+ls ~/.agents/skills/vicaya-doctor/SKILL.md
 ls ~/.agents/skills/vicaya-what-the-suttas-say/SKILL.md
 ls ~/.config/opencode/skills/vicaya/SKILL.md
 ls ~/.gemini/antigravity-cli/skills/vicaya/SKILL.md
@@ -572,6 +577,7 @@ ls ~/.claude/skills/vicaya-seed/SKILL.md
 ls ~/.claude/skills/vicaya-align/SKILL.md
 ls ~/.claude/skills/vicaya-digest/SKILL.md
 ls ~/.claude/skills/vicaya-pdf/SKILL.md
+ls ~/.claude/skills/vicaya-doctor/SKILL.md
 ls ~/.claude/skills/vicaya-what-the-suttas-say/SKILL.md
 
 # Check Pi
