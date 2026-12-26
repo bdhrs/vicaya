@@ -118,3 +118,51 @@ def test_removes_only_its_own_dead_links(tmp_path: Path) -> None:
     assert (home / ".pi" / "agent" / "skills" / "good-skill").is_dir()
     assert (stubs / "good-skill.md").is_file()
     assert (agents / "bot.md").is_file()
+
+
+def test_prunes_a_dead_link_made_through_another_path_to_the_repo(
+    tmp_path: Path,
+) -> None:
+    repo = tmp_path / "repo"
+    for folder in ("skill", "config/opencode/commands", "config/pi/agents"):
+        (repo / folder).mkdir(parents=True)
+    (repo / "config" / "pi" / "agents" / "bot.md").write_text("agent\n")
+    home = tmp_path / "home"
+    skills = _installed_home(home)[0]
+    (tmp_path / "alias").symlink_to(repo)
+    (skills / "gone").symlink_to(tmp_path / "alias" / "skill" / "gone")
+
+    _sync(_script(tmp_path), repo, home)
+
+    assert not os.path.lexists(skills / "gone")
+
+
+def _empty_repo(tmp_path: Path) -> tuple[Path, Path, Path]:
+    """A repo with no skills, a home, and the Claude skills folder in it."""
+    repo = tmp_path / "repo"
+    for folder in ("skill", "config/opencode/commands", "config/pi/agents"):
+        (repo / folder).mkdir(parents=True)
+    (repo / "config" / "pi" / "agents" / "bot.md").write_text("agent\n")
+    home = tmp_path / "home"
+    return repo, home, _installed_home(home)[0]
+
+
+def test_keeps_a_working_relative_link(tmp_path: Path) -> None:
+    repo, home, skills = _empty_repo(tmp_path)
+    (skills / "skill" / "mine").mkdir(parents=True)
+    (skills / "skill" / "mine" / "SKILL.md").write_text("x\n")
+    (skills / "mine").symlink_to("skill/mine")
+
+    _sync(_script(tmp_path), repo, home)
+
+    assert os.readlink(skills / "mine") == "skill/mine"
+
+
+def test_keeps_a_dead_link_into_another_repo(tmp_path: Path) -> None:
+    repo, home, skills = _empty_repo(tmp_path)
+    (tmp_path / "other" / "skill").mkdir(parents=True)
+    (skills / "gone").symlink_to(tmp_path / "other" / "skill" / "gone")
+
+    _sync(_script(tmp_path), repo, home)
+
+    assert os.path.islink(skills / "gone")
