@@ -15,6 +15,13 @@ complement the global rules and the canonical `/vicaya` workflow in
 - Always run the relevant tests after a change, and add regression coverage for
   any bug you fix or behaviour you add.
 
+## Branches
+
+- **Keep the main checkout on `main`.** The skills run from this folder, and run
+  reports are published only from `main`. Do branch work in a separate
+  `git worktree`; git ignores `.env` and the `vault` link, so a new worktree
+  needs both.
+
 ## Database edits
 
 - **Never modify dpd.db or any SQLite database unless explicitly asked.**

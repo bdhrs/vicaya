@@ -68,8 +68,8 @@ Remove any loaded or leading language — preconceived conclusions, partisan
 framing, or strong opinions should not be baked into the question itself. Keep
 the original scope and intent intact. The research body is where findings and
 positions are reported; the question just names the topic neutrally. Preserve
-the verbatim user input only in the scratchpad and run reflection as
-`question_original:`.
+the verbatim user input only in the scratchpad as `question_original:`, never
+in the run report, which is public.
 
 ## Setup — paths and tools
 
@@ -951,7 +951,7 @@ If the question needs user confirmation first (ambiguity), resolve that
 *before* `scratch-init`, then init with the confirmed fields.
 
 The `question_polished` is the question used in the final vault note. The
-original request is preserved only in scratch/reflection metadata, not as the
+original request is preserved only in scratch metadata, not as the
 displayed `## Question`.
 
 If the request is clear and specific enough that misunderstanding is unlikely,
@@ -2866,7 +2866,6 @@ Use the filename format `YYYYMMDD-HHMMSS.md` (UTC). Template:
 ```markdown
 ---
 date: <YYYY-MM-DD>
-question_original: <verbatim user request, one line>
 question_polished: <clean research question used in the final note>
 note_path: <path of the saved research note>
 duration_min: <approximate>
@@ -2902,7 +2901,11 @@ After writing the reflection, run:
 uv run scripts/sync_run_report.py
 ```
 
-This publishes the latest `runs/*.md` report. The run is not complete until this command has been run.
+This publishes every unsent `runs/*.md` report. The run is not complete until this command has been run.
+
+If it fails, refuses or skips a report, the report is still safe on disk. Tell the user what it
+printed; do not switch branches, resolve conflicts or push yourself. Once the cause is fixed,
+the same command publishes the report, but only from the folder that holds it.
 
 After writing the reflection, apply any concrete `Channel tuning` decisions directly to
 `data/youtube_channels.md`. Promotions and demotions are how the channel allowlist gets
