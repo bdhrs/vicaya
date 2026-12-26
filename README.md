@@ -14,7 +14,7 @@ If an old note is too unclear to ask a question from, `/vicaya-seed <note>` find
 
 A separate command, `/vicaya-digest <topic>`, is not a research note — it's a short (~1200-word), plain-English quick-study essay on any topic, modeled on the 1960s Monarch Notes/CliffsNotes study-guide pamphlets. No inline citations, just a further-reading link list at the end; saved into your vault under `Vicaya Digest/`.
 
-`/vicaya-doctor` checks the health of this repo and your notes repo (stashes, hooks, waiting run reports, PDFs, indexes, skill links). It explains each warning and fixes only what you approve. To run only the check, use `just doctor`. It does not change your files, notes or git state.
+`/vicaya-doctor` checks the health of this repo and your notes repo (stashes, waiting run reports, PDFs, indexes, skill links). It explains each warning and fixes only what you approve. To run only the check, use `just doctor`. It does not change your files, notes or git state.
 
 ## Sources
 

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts import install_hooks, repo_health, sync_note_pdfs
+from scripts import repo_health, sync_note_pdfs
 from scripts.repo_health import Result
 
 FISH = shutil.which("fish")
@@ -24,7 +24,7 @@ def _assert_pasteable(fix: str) -> None:
         assert re.fullmatch(r"/vicaya[a-z-]*", fix), fix
         return
     words = shlex.split(fix)
-    assert words[0] in {"git", "uv", "just", "ls", "mkdir", "grep", "cat"}, fix
+    assert words[0] in {"git", "uv", "just", "ls", "mkdir", "grep"}, fix
     assert not {"then", "see", "and", "in"} & set(words), fix
     assert "(" not in fix and ")" not in fix, fix
     if FISH:
@@ -280,53 +280,6 @@ def test_oldest_stash_is_not_just_first_or_last(
         _git(clone, "stash", "push")
     result = repo_health.check_stashes("p", clone)
     assert result.detail == "3, oldest 2026-01-15"
-
-
-def _hook(folder: Path, text: str, mode: int = 0o755) -> Path:
-    hook = folder / "pre-push"
-    hook.write_text(text, encoding="utf-8")
-    hook.chmod(mode)
-    return hook
-
-
-def test_hook_installed(clone: Path) -> None:
-    _hook(clone / ".git" / "hooks", install_hooks.HOOK_PROJECT)
-    assert repo_health.check_hook("p", clone).ok
-
-
-def test_hook_missing(clone: Path) -> None:
-    result = repo_health.check_hook("p", clone)
-    assert result.detail == "missing"
-    assert result.fix == "uv run scripts/install_hooks.py"
-
-
-@pytest.mark.parametrize(
-    "text, mode, detail",
-    [
-        ("#!/bin/sh\nexit 0\n", 0o755, "another hook is there"),
-        (install_hooks.HOOK_NOTES, 0o644, "not executable"),
-    ],
-)
-def test_hook_that_does_not_guard_is_shown_not_overwritten(
-    clone: Path, text: str, mode: int, detail: str
-) -> None:
-    hook = _hook(clone / ".git" / "hooks", text, mode)
-    result = repo_health.check_hook("p", clone)
-    assert not result.ok
-    assert result.detail == detail
-    assert result.fix == f"cat {shlex.quote(str(hook))}"
-
-
-def test_hook_elsewhere_is_named_and_installer_not_offered(clone: Path) -> None:
-    _hook(clone / ".git" / "hooks", install_hooks.HOOK_PROJECT)  # git ignores it
-    _git(clone, "config", "core.hooksPath", "myhooks")
-    result = repo_health.check_hook("p", clone)
-    assert not result.ok
-    assert "not this repo's .git/hooks" in result.detail
-    assert "install_hooks" not in result.fix
-    (clone / "myhooks").mkdir()
-    _hook(clone / "myhooks", install_hooks.HOOK_PROJECT)
-    assert repo_health.check_hook("p", clone).ok
 
 
 def test_conflicts_clean(clone: Path) -> None:
@@ -642,7 +595,7 @@ def test_whole_run_from_dotenv(
 
     lines = capsys.readouterr().out.splitlines()
     status = {line[5:].split(": ")[0]: line[:4].strip() for line in lines}
-    git = ["branch", "remote", "files", "rebase/merge", "stashes", "pre-push hook"]
+    git = ["branch", "remote", "files", "rebase/merge", "stashes"]
     assert list(status) == [
         *(f"project {n}" for n in git),
         *(f"vault {n}" for n in git),
@@ -656,9 +609,7 @@ def test_whole_run_from_dotenv(
     ]
     assert {name for name, state in status.items() if state == "warn"} == {
         "project stashes",
-        "project pre-push hook",
         "vault files",
-        "vault pre-push hook",
         "vault conflict markers",
         "run reports",
         "note PDFs",

@@ -21,7 +21,6 @@ REPORT_LIMIT = 10
 OLD_DAYS = 30
 REPORT_NAME = re.compile(r"\d{8}-\d{6}\.md")
 CONFLICT_PATTERN = "^<<<<<<< |^>>>>>>> "
-HOOK_GUARD = "vicaya.allowpush"
 # The same folders as the `sync` recipe in justfile, relative to the home folder.
 SKILL_DIRS = (
     ".claude/skills",
@@ -216,24 +215,6 @@ def check_stashes(label: str, repo: Path) -> Result:
     return _warn(name, detail, _cmd(repo, "stash list"))
 
 
-def check_hook(label: str, repo: Path) -> Result:
-    name = f"{label} pre-push hook"
-    hook = repo / _git(repo, "rev-parse", "--git-path", "hooks/pre-push").strip()
-    # The installer only writes here; elsewhere means hooksPath or a worktree.
-    default = hook.parent.resolve() == (repo / ".git" / "hooks").resolve()
-    where = "" if default else " (hooks folder is not this repo's .git/hooks)"
-    if hook.is_file():
-        guarded = HOOK_GUARD in hook.read_text(encoding="utf-8", errors="replace")
-        if guarded and os.access(hook, os.X_OK):
-            return _ok(name, f"installed{where}")
-        detail = "not executable" if guarded else "another hook is there"
-        return _warn(name, detail + where, f"cat {shlex.quote(str(hook))}")
-    fix = "uv run scripts/install_hooks.py"
-    if not default:
-        fix = _cmd(repo, "rev-parse --git-path hooks/pre-push")
-    return _warn(name, f"missing{where}", fix)
-
-
 def check_conflicts(label: str, repo: Path) -> Result:
     name = f"{label} conflict markers"
     _assert_readable(repo)
@@ -261,7 +242,6 @@ def check_repo(label: str, repo: Path, conflicts: bool = False) -> list[Result]:
         ("files", check_dirty),
         ("rebase/merge", check_unfinished),
         ("stashes", check_stashes),
-        ("pre-push hook", check_hook),
     ]
     if conflicts:
         checks.append(("conflict markers", check_conflicts))
