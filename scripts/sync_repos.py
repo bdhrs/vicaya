@@ -111,6 +111,19 @@ def sync_repo(label: str, repo: Path) -> str:
     return f"{label}: pulled ({branch}, {before[:7]}..{after[:7]})"
 
 
+def branch_warning(repo: Path) -> str | None:
+    """Warn when the project repo is off main: updates and run reports need main."""
+    r = git(repo, "rev-parse", "--abbrev-ref", "HEAD")
+    branch = r.stdout.strip()
+    if r.returncode != 0 or branch == "main":
+        return None
+    where = "a detached HEAD" if branch == "HEAD" else branch
+    return (
+        f"vicaya: warning (this checkout is on {where}, not main; updates from main "
+        "do not arrive and run reports cannot be published)"
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] in {"-h", "--help"}:
@@ -127,6 +140,9 @@ def main(argv: list[str] | None = None) -> int:
     load_dotenv(PROJECT_ROOT / ".env")
 
     print(sync_repo("vicaya", PROJECT_ROOT))
+    warning = branch_warning(PROJECT_ROOT)
+    if warning:
+        print(warning)
 
     vault_raw = os.environ.get("VICAYA_VAULT_PATH", "").strip()
     if vault_raw:
