@@ -113,3 +113,19 @@ def test_main_reads_vault_path_from_dotenv(tmp_path: Path, monkeypatch, capsys) 
     assert "vicaya: pulled" in out
     assert "notes: pulled" in out
     assert (vault / "Vicaya" / "notes-new.md").exists()
+
+
+def test_main_warns_when_project_is_not_on_main(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    _, project = _make_remote_and_clone(tmp_path, "proj")
+    monkeypatch.setattr(sync_repos, "PROJECT_ROOT", project)
+    monkeypatch.setenv("VICAYA_VAULT_PATH", "")
+
+    assert sync_repos.main([]) == 0
+    assert "warning" not in capsys.readouterr().out
+
+    _git(project, "switch", "-c", "feature")
+
+    assert sync_repos.main([]) == 0
+    assert "vicaya: warning (this checkout is on feature" in capsys.readouterr().out
