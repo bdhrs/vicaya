@@ -16,6 +16,8 @@ Two lighter-weight sibling modes exist: `/vicaya-quick <question>` answers
 directly in chat with citations (no vault note, no gates), and
 `/vicaya-pre <topic>` checks existing vault coverage first to recommend
 which mode fits.
+`/vicaya-doctor` checks the health of the project and notes repos and fixes
+only what the user approves.
 `/vicaya-seed <note>` turns one unclear old note into ready `/vicaya` prompts
 through a short discussion; with no note it suggests the next queued prompt that
 is not researched yet. It does no research.

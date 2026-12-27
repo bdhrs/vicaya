@@ -96,7 +96,12 @@ sync:
         for link in "$1"/*; do
             [ -L "$link" ] || continue
             target="$(readlink "$link")"
-            [ "$target" = "$2/$(basename "$link")" ] || continue
+            # A relative target would be resolved from the wrong folder below.
+            [[ "$target" == /* ]] || continue
+            [ "$(basename "$target")" = "$(basename "$link")" ] || continue
+            # The same folder, even when written through another path to the repo.
+            [ "$target" = "$2/$(basename "$link")" ] \
+                || [ "$(dirname "$target")" -ef "$2" ] || continue
             if [ -n "${3:-}" ]; then
                 [ -f "$target/$3" ] && continue
             else
@@ -157,3 +162,8 @@ sync:
     fi
     echo "skills dirs:"
     printf '  %s\n' "${linked[@]}" | sort
+
+# Read-only health check of both repos and their generated files.
+[no-exit-message]
+doctor:
+    @uv run python -m scripts.repo_health

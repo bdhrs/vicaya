@@ -179,6 +179,8 @@ print(r.status, len(r.text))  # expect: ok <nonzero>
 - `--brief` on `search-canon`, `search-sanskrit`, `search-chinese` and `search-vault`: plain text, one line per hit, centred on the match and grouped by source. `--quiet` clips from the start of a paragraph, so it often hides the match. Only vault notes are capped (3 lines each, the rest counted).
 - `skill/vicaya-pdf/SKILL.md`: the PDF folder standard plus the audit/repair procedure; wraps `scripts/sync_note_pdfs.py`.
 - `scripts/sync_note_pdfs.py`: audits the notes against the `Vicaya/PDF/` tree and, with `--fix`, generates the missing twins and deletes the orphans (any file in the tree that is not a current note's PDF). Reuses `note_checks.resolve_pdf_path` for the mapping and `generate_note_pdf.render_pdf` for rendering.
+- `skill/vicaya-doctor/SKILL.md`: explains the health-check warnings and fixes only what is approved; no pull at the start, because autostash would change what is inspected.
+- `scripts/repo_health.py` (`just doctor`): read-only check of both repos (branch, remote, dirty files, rebase/merge, stashes, vault conflict markers) and of run reports, PDFs, vault indexes, skill links, `data/scratch` and `temp`. A check that cannot run warns. Exit 1 if anything warns.
 - `skill/vicaya-digest/SKILL.md`: plain-English quick-study essay skill (`/vicaya-digest <topic>`) — Monarch Notes/CliffsNotes-style summary, no phase gates, no inline citations, writes into `<vault>/Vicaya Digest/`.
 - `README.md`: user-facing setup and project overview.
 - `kamma/tech.md`: architecture summary, constraints, and resource map.
