@@ -1,6 +1,6 @@
 ---
 name: vicaya
-description: Run a structured Pāḷi/Buddhist research session across the user's local sources (Obsidian vault, CST canon SQLite, library folders) plus web search, cross-checked with Gemini, and write a single linked note into the Obsidian vault. Invoke when the user types /vicaya <question> or asks for "research on X", "look into X across my sources", "find what the suttas say about X", or any multi-source research request that should land as a permanent vault note.
+description: Run a structured Pāḷi/Buddhist research session across the user's local sources (Obsidian vault, CST canon SQLite, library folders) plus web search, cross-checked with a second model, and write a single linked note into the Obsidian vault. Invoke when the user types /vicaya <question> or asks for "research on X", "look into X across my sources", "find what the suttas say about X", or any multi-source research request that should land as a permanent vault note.
 ---
 
 # Research skill
@@ -104,7 +104,7 @@ It prints all `VICAYA_*` values as shell-quoted `export` lines with `~` expanded
 - DPD dictionary db: read-only SQLite at `$VICAYA_DPD_DB` — Pāḷi word meanings, grammar, roots, and inflected-form resolution. See the **DPD dictionary database** section below for the two lookup paths.
 - Library folders: `$VICAYA_LIBRARY_FOLDERS` (pipe-separated paths) are indexed into `$VICAYA_LIBRARY_FOLDERS_INDEX`, a local SQLite FTS5 database. Calibre libraries at a library root or one folder below it are recognised automatically: each Calibre book's own title and authors are stored at refresh time and returned as `cite_as`, and author and tag metadata (`Authors: … | Tags: …`) is prepended to a book's FTS text when the book is next extracted (books extracted before 2026-11-19 do not carry it yet). Normal search reads the index only; source files are touched only during `library-folders-refresh` or manual inspection.
 - Cross-check uses `VICAYA_CROSS_CHECK_CHAIN` (env), a pipe-separated `app:model` list tried in order (`opencode run -m <model>`, `agy --print ... --model <model>`, or `pi -p --model <provider/id> ...`). The first successful subprocess response wins; if the chain is empty or every entry fails, the helper returns a `# SELF_REVIEW:` sentinel whose header names **exactly which entry failed and why** (timeout / non-zero exit / could not start / no output) — fix the named cause and retry once before accepting self-review. `cross-check --preflight --timeout 60` probes every entry with a tiny prompt before the long wait. vicaya does not store any provider API keys — the app (`opencode`, `agy`, or `pi`) must already be authenticated; `pi` entries use pi's own key store (`pi auth check --provider zai`), so `pi:zai/glm-5.3` runs on the original Z.ai API, not OpenRouter. **Pin a thinking level on pi entries** (`pi:zai/glm-5.3:off`) — pi's `--model` accepts the `:thinking` suffix natively, and an unpinned entry inherits the machine's `defaultThinkingLevel` (often `max` = a 10+ minute review); `:off` keeps a full review in the ~1–2 min range while still catching tier and citation errors (measured 2026-08-17: glm-5.3:off 87 s, flash:off 32 s, vs 12–17 min at inherited max).
-- **Book code → source XML map**: `/home/bodhirasa/MyFiles/3_Active/dpd-db/tools/pali_text_files.py` maps every canon book code (e.g. `s0201m_mul`) to its source XML file in the DPD database. Consult this when you need to know which raw XML file a given book code corresponds to, or when debugging why a search returns no results for a book you expect to exist.
+- **Book code → source XML map**: `<dpd-db>/tools/pali_text_files.py` maps every canon book code (e.g. `s0201m_mul`) to its source XML file in the DPD database. Consult this when you need to know which raw XML file a given book code corresponds to, or when debugging why a search returns no results for a book you expect to exist.
 - **EBC vault** (Early Buddhist Connections): `$VICAYA_EBC_VAULT_PATH` — a separate, read-only Obsidian vault of curated EBT material. Supplies per-sutta Āgama-parallel metadata, multiple parallel English translations of each sutta, Chinese-Āgama translations (Patton + BDK), and a Pātimokkha rule/commentary set. See the **EBC vault** section below.
 
 ## Calling the helpers
@@ -177,7 +177,7 @@ Subcommands (each prints JSON to stdout):
 | `search-84000 QUERY` | `--toh N` `--limit N` | Case-insensitive paragraph search across the local 84000 English translations of the Tibetan canon (Kangyur + published Tengyur). Same `{query, total_hits, total_texts, by_text, hits}` shape. `--toh` takes the id as 84000 writes it, chapter ids included (`--toh 44-31`); `--toh 1` also matches every chapter file `toh1-1`, `toh1-2`, …. Each hit has a `section`: `body` is the translation; `front` (summary, introduction) and `back` (bibliography) are the translator's own words — never quote those as canon. When `VICAYA_84000_PATH` is blank or the clone is missing it exits 1 with `error: 84000 corpus not configured` — that is not a zero-hit result; log it as an unavailable corpus. About 3 s. |
 | `search-openalex QUERY` | `--also TERM` (repeatable) `--limit N` | Search the OpenAlex scholarly index (journal articles, chapters, monographs) over every spelling variant of one term and merge. Queries title+abstract, never free text. The ASCII fold of your query is added automatically; pass the Sanskrit cognate, hyphenated form and English gloss with `--also` — those cannot be derived. Returns `ScholarHit`s with a reconstructed abstract, DOI, venue and OA flag. **Metadata and abstracts, not full text.** Raises a named error on any transport or parse failure — an empty list always means zero hits, never a broken query. |
 
-Parse the JSON with `jq` or read it as a file. Only fall back to `uv run python -c "..."` if you genuinely need to combine helpers in one step — and if so, write a short `.py` script under repo-local `temp/` and run that, rather than a heredoc. Such a script must put its calls under `if __name__ == "__main__":` — `search_chinese` starts worker processes that re-run an unguarded script (it then falls back to one core and prints worker errors).
+Parse the JSON with `uv run python3 -c "import json,sys; …"` or read it as a file. Only fall back to `uv run python -c "..."` if you genuinely need to combine helpers in one step — and if so, write a short `.py` script under repo-local `temp/` and run that, rather than a heredoc. Such a script must put its calls under `if __name__ == "__main__":` — `search_chinese` starts worker processes that re-run an unguarded script (it then falls back to one core and prints worker errors).
 
 ## Helper return shapes (read before calling)
 
@@ -186,7 +186,7 @@ Every helper returns dataclasses serialised to JSON by the CLI. Field names are 
 - **VaultHit**: `path` (str), `snippet` (str), `line` (int | null)
 - **CanonHit**: `book_code` (str, e.g. `s0201m_mul`), `paranum` (str), `pali` (str), `english` (str). **No `snippet` field** — quote from `pali` / `english` directly. XML/TEI markup is stripped automatically; text is plain UTF-8. Hits on continuation rows (which carry no paranum of their own) come back with the nearest preceding paranum — the paragraph they belong to — so `paranum` pipes straight into `resolve-citation`.
 - **Sweep result** (`sweep-canon`): `complete` (true for a default sweep; false when `--books` limited it, though nothing is capped either way), `tables_searched`, `rows_searched`, `strata_searched`, and `terms[]`. Each term has `rows` and `occurrences` (different bases: name the one you use), `by_stratum[]` of `{stratum, tier, rows, occurrences, tables}` in order `mula-ebt` (T1a), `mula-later` (T1b), `exegetical-mula`, `atthakatha`, `tika` (all T2), `post-canonical` (a stratum the sweep did not cover reads `searched: false`, never 0), `tables[]` of `{table, book, stratum, tier, rows, occurrences, paranums}` (up to 3 paranums to read), `forms[]` of `{form, count}` (top 30, then `forms_not_shown`), `excluded[]` of `{prefix, occurrences, distinct_forms, forms}` (one entry per `--exclude` prefix that removed anything), `variant_only_rows` (the term occurs only inside a manuscript variant reading), `vowel_length_variants` `{extra_rows, forms}`, `stem_probes[]` and, for a phrase, `rows_with_every_word_stem` (each `{rows, by_stratum: {<stratum>: {rows, examples}}}`), and `hints[]`. With several terms, `family[]` gives rows matching any of them per stratum. A sweep limited by `--books` adds `not_searched` and a `warning`.
-- **Citation**: `machine` (e.g. `s0201m_mul:23`), `human` (e.g. `MN60 Apaṇṇakasuttaṃ para 97`), `pitaka`, `text_type`, `paranum`, `suttacentral` (the SuttaCentral number of the sutta `human` names, present only when it differs from the DPD code in `human`; `null` otherwise, including for commentary and book-level labels), `paranum_exists` (`true` = the book's table has a row for this paranum; `false` = it has none, so the reference is bogus and the command exits 1; `null` = could not be checked). Never cite a `false`.
+- **Citation**: `machine` (e.g. `s0202m_mul:97`), `human` (e.g. `MN60 Apaṇṇakasuttaṃ para 97`), `pitaka`, `text_type`, `paranum`, `suttacentral` (the SuttaCentral number of the sutta `human` names, present only when it differs from the DPD code in `human`; `null` otherwise, including for commentary and book-level labels), `paranum_exists` (`true` = the book's table has a row for this paranum; `false` = it has none, so the reference is bogus and the command exits 1; `null` = could not be checked). Never cite a `false`.
 - **Library folders hit**: plain dict with `document_id`, `title`, `relative_path`, `source_path`, `extension`, `snippet`, `extraction_status`, `duplicate_count`, `duplicate_paths`, `possible_duplicate_of`, `text_available` (`true` = the index holds the full extracted text, readable with `read-library`), and `source_available` (`true` = the file is on disk; `false` = its library root is reachable but the file is gone; `null` = its library root could not be reached (volume unmounted, folder moved, mount hung) — this concerns the file only, not the text: `read-library` still reads the full text, and mounting matters only for re-indexing), and `cite_as`. **`cite_as` is what a note cites:** `<Title> — <Authors>` from Calibre's own metadata for a Calibre book (diacritics kept, never cut short), or the file name for any other file. `document_id` is only the handle to pass to `read-library` during this run: it is an index row number that changes on every rebuild, move or rename, so it never goes into a note — and neither does the `(N)` at the end of a Calibre folder name, which is Calibre's own book number (see Rule F4). `read-library` results carry the same `cite_as`.
 - **YouTubeHit**: `video_id` (str), `title` (str), `channel` (str), `channel_id` (str), `duration` (float | null, seconds), `url` (str), `tier` (str — `trusted` | `probationary`; `excluded` never appears here, those are filtered out).
 - **YouTubeTranscript**: `video_id` (str), `lang` (str, e.g. `"en"`), `is_auto` (bool — **true means Pāḷi terms are unreliable; paraphrase, don't quote**), `segments` (list of `{start, duration, text}`), `fetched` (ISO date).
@@ -307,7 +307,7 @@ Source: https://github.com/dhamma-vinaya-connections/early-buddhist-connections.
 Treat it as reference material — never write to it. Output notes always land in
 `$VICAYA_VAULT_PATH/Vicaya/`.
 
-**Two helpers** (`get-ebc-overview`, `search-ebc`) cover the structured-metadata
+**Three helpers** (`get-ebc-overview`, `search-ebc`, `get-agama`) cover the structured-metadata
 case. Everything else is plain files on disk — open them with `Read` once you
 know the path. The folder map below tells you where each kind of file lives.
 
@@ -414,7 +414,7 @@ entire thread is lost mid-run, the scratch file must contain enough to rebuild
 the dossier without re-running any expensive search.
 
 **The helper owns the scratch format.** Never hand-craft scratch markdown.
-Six subcommands cover every interaction:
+These subcommands cover every interaction:
 
 ```bash
 # 1. At Phase 0 — create the file with the Phase 0 fields in one shot
@@ -575,7 +575,7 @@ and date; that is sufficient disclosure.
 No specific translator (CST direct access):
 ```
 *Majjhima Nikāya* 60 (*Apaṇṇakasuttaṃ*). Chaṭṭha Saṅgāyana Tipiṭaka.
-  Accessed via tipitaka-translation-data.db (`s0201m_mul`).
+  Accessed via tipitaka-translation-data.db (`s0202m_mul`).
 ```
 
 With translator (EBC translation file):
@@ -745,7 +745,7 @@ treatment, cited with a paragraph or page reference.
 *Applies to:* questions where the early layer is terse and the late-canonical
 exegesis fills it out — meditation taxonomy, definitions of technical terms,
 hermeneutical methods.
-*Where to search:* canon DB `s05*_mul`, especially Niddesa (`s0515m_mul`,
+*Where to search:* canon DB `--books "s05*_mul" s0518m_nrf s0520m_nrf` (the pattern alone misses the two `_nrf` tables), especially Niddesa (`s0515m_mul`,
 `s0516m_mul`), Paṭisambhidāmagga (`s0517m_mul`), Nettippakaraṇa
 (`s0519m_mul`), Peṭakopadesa (`s0520m_nrf`), Milindapañha (`s0518m_nrf`).
 *Satisfying hit:* a definition, taxonomy, or hermeneutical principle from one
@@ -790,7 +790,7 @@ debates the suttas engage (e.g. ātman, fire-imagery, varṇa), shared lexicon
   and philosophical Sanskrit texts in IAST (`.htm` files; text is clean IAST with
   light HTML markup). Use `Path(hit.path).stem` to derive the text name (e.g.
   `avs___u` from `avs___u.htm`). Scope to a subfamily with `--folder` (e.g.
-  `--folder 1_veda`). Only available when `VICAYA_GRETIL_PATH` is configured.
+  `--folder gretil.sub.uni-goettingen.de/gretil/1_sanskr/1_veda`). Give the full path from the clone root: a short one finds nothing and prints no error. Only available when `VICAYA_GRETIL_PATH` is configured.
 - **Library folders**: tag `Sanskrit Text`; verify against `data/calibre_tags.csv` whether
   `Hinduism`, `Jainism`, `Vedic`, `Upanishads`, `Indology`, `Indian Religion` exist
   as tags — use what is present, free-text otherwise. Authors: Patrick Olivelle,
@@ -1042,9 +1042,9 @@ For thematic (non-sutta-anchored) questions, `eval "$(uv run tools/research_sour
 
 After the Phase 1 gate passes, run the gather phases as **single-phase sub-agents** — one per applicable phase (2, 2.5, 3, 3b, 4a, 4b, 4c), skipping any phase the angle triage marked non-applicable. Sequential dispatch (spawn, spot-check, spawn next) is the default shape. This keeps the main context clear for synthesis while bounding each sub-agent to one phase.
 
-**Parallel dispatch is sanctioned** (issue #102). The gather phases are independent source domains and helper writes are lock-serialized, so you may dispatch the applicable gather agents as one concurrent wave instead of a sequence — three real runs did so with zero misfiling, zero `phase-source: run-pointer` leaks, and substantial wall-clock savings. Three rules keep it correct: (1) **Gates are still written ascending** — an agent whose phase finishes while an earlier phase is ungated simply waits; backfill the gates in order afterwards (one cheap pass). (2) **Spot-checks still run per agent** — batched after the wave returns instead of between spawns: content, `phase-source: run-pointer` markers, and the top-citation re-verify, every agent, before synthesis builds on any of it. (3) **One agent per phase still holds** — a parallel wave is not permission for one agent to run several phases (see "Why per-phase" below).
+**Parallel dispatch is sanctioned** (issue #102). The gather phases are independent source domains and helper writes are lock-serialized, so you may dispatch the applicable gather agents as one concurrent wave instead of a sequence — three real runs did so with zero misfiling, zero `phase-source: run-pointer` leaks, and substantial wall-clock savings. Three rules keep it correct: (1) **Each agent gates its own phase** as soon as it is logged; a gather gate needs only Phases 0 and 1. (2) **Spot-checks still run per agent** — batched after the wave returns instead of between spawns: content, `phase-source: run-pointer` markers, and the top-citation re-verify, every agent, before synthesis builds on any of it. (3) **One agent per phase still holds** — a parallel wave is not permission for one agent to run several phases (see "Why per-phase" below).
 
-**Thematic auto-skip applies to gates only, not to work — and to exactly two gates.** On a thematic (non-sutta-anchored) run, exactly **2.5 and 3b auto-skip**; every other gather gate (1, 2, 3, 4, 4b, 4c) is gated normally. The auto-skip means `scratch-gate` writes the 2.5/3b gates for you — without requiring the usual evidence — when a *later* phase gates, and it means an **explicit** `scratch-gate 2.5` / `scratch-gate 3b` call still demands logged evidence like any content gate (issue #105: agents called these explicitly from muscle memory and hit the refusal). Auto-skipping a gate is not permission to skip the research: if angle 16 (Āgama comparison) or angle 7 (Sanskrit/comparative) was marked *applicable* in Phase 1, run the SC-parallels or Sanskrit searches and log the hits — the gate just won't block on them. And because 4b/4c are *not* auto-skipped, a thematic run must still gate them explicitly: gating Phase 4 does not gate 4a/4b/4c.
+**Thematic auto-skip applies to gates only, not to work — and to exactly two gates.** On a thematic (non-sutta-anchored) run, exactly **2.5 and 3b auto-skip**; every other gather gate (1, 2, 3, 4, 4b, 4c) is gated normally. The auto-skip means `scratch-gate` writes the 2.5/3b gates for you — without requiring the usual evidence — when a *later* phase gates, and it means an **explicit** `scratch-gate 2.5` / `scratch-gate 3b` call still demands logged evidence like any content gate (issue #105: agents called these explicitly from muscle memory and hit the refusal). Auto-skipping a gate is not permission to skip the research: if angle 16 (Āgama comparison) or angle 7 (Sanskrit/comparative) was marked *applicable* in Phase 1, run the SC-parallels or Sanskrit searches and log the hits — the gate just won't block on them. And because 4b/4c are *not* auto-skipped, a thematic run must still gate them explicitly: gating Phase 4 does not gate 4b/4c.
 
 **Why per-phase, not one agent for all of 2–4c.** A sub-agent that runs every phase accumulates full SKILL sections + the growing scratch + verbose search dumps + full transcripts and crashes with "Prompt is too long" mid-run. There is **no warning before it dies** — an overflowing agent just returns the error — so you cannot react to it, only prevent it. One agent per phase bounds each agent's context to a single phase's work, so an overflow or crash costs at most one phase, and the orchestrator never holds the verbose tool output.
 
@@ -1330,7 +1330,7 @@ Infer the canon scope from the question. Examples:
 - "in the suttas and commentaries" → `--books "s*_mul" "*_att"`
 - "in the Vinaya" → `--books vin*_mul`
 - "in the Abhidhamma" → `--books abh*_mul`
-- "in the Khuddaka" → `--books s05*_mul`
+- "in the Khuddaka" → `--books "s05*_mul" s0518m_nrf s0520m_nrf`
 - Unspecified → default to suttas mūla (helper default, `books=None`)
 
 **Pāḷi inflection rule — always truncate to the stem.** The canon text contains inflected forms (`dhammo`, `dhamme`, `dhammena`, `dhammānaṃ`, `nibbānaṃ`, `nibbānassa`, etc.), not the nominative citation form. A search for `dhamma` matches only 317 rows in MN vol1; `dhamm` (stem) matches 594. Always drop the final vowel or case ending down to the invariant stem before searching:
@@ -1416,7 +1416,7 @@ Watch for duplicate sutta titles and shared interlocutor names: the corpus has t
 For each hit you'll cite, run `resolve-citation` with that hit's `book_code` and `paranum` to get the human-readable reference (e.g. `MN60 Apaṇṇakasuttaṃ para 97`):
 
 ```bash
-uv run tools/research_sources.py resolve-citation s0201m_mul 23
+uv run tools/research_sources.py resolve-citation s0202m_mul 97
 ```
 
 **Parallel argument structures — pull the whole range.** Many suttas run the same argument across multiple parallel blocks (e.g. MN60's five rebirth-wager positions, AN 4.170's four paths, the five-aggregate formulae). Keyword search returns only the blocks containing your keyword — typically 1–2 of 5–10. When hits show a repeating formula (`''Tatra, gahapatayo…`, `''Kathañca…`, `''Idha bhikkhave…`), the other blocks carry the same structure with different terms and will be missed. Fix: find the `id` of the first hit and the `id` of the next sutta subhead, then pull everything in between:
@@ -1487,7 +1487,7 @@ This surfaces chapter-level collections the keyword search misses.
 | `english_translation` | TEXT | English translation where available (generated draft — verify load-bearing wording against `pali_text`) |
 | `*_mark`, `*_timestamp` | TEXT | translation bookkeeping (`chinese_translation_mark`, `english_translation_timestamp`, …) |
 
-Table-name suffixes: `_mul` = mūla, `_att` = aṭṭhakathā, `_tik` = ṭīkā, `_nrf` = non-canonical reference.
+Table-name suffixes: `_mul` = mūla, `_att` = aṭṭhakathā, `_tik` = ṭīkā, `_nrf` = non-canonical reference (except `s0518m_nrf` Milindapañha and `s0520m_nrf` Peṭakopadesa, which are T1b).
 
 **Diacritics in direct SQL.** The canon db stores NFC UTF-8 with native Pāḷi diacritics. Direct SQL `LIKE` must use the real characters (`ñ`, `ā`, `ṭ`, etc.) and the `ṃ` niggahita (never `ṁ`). Example: `WHERE pali_text LIKE '%papañca%'` → hits correctly. `WHERE pali_text LIKE '%papanca%'` → 0 hits. The ASCII-insensitivity rule applies to the library folders FTS index (and it handles diacritics automatically); never strip diacritics for canon SQL.
 
@@ -1653,7 +1653,7 @@ search returning zero:
 4. **Known-author search.** `search-library-folders "Analayo"` or `search-library-folders "Bhikkhu Bodhi"`.
 
 If all rungs return nothing, the topic is genuinely absent from the
-index — note it as a gap in *Open Threads*, do not invent a citation.
+index — note it as a gap in *Critical Gaps*, do not invent a citation.
 
 **The library folders index must always be queried.** Never skip it because other sources returned results. What to do with the results is the agent's judgment; the search itself is mandatory.
 
@@ -1716,9 +1716,9 @@ uv run tools/research_sources.py search-sanskrit "<iast-term>" \
 
 **Note:** Searching English translation themes (e.g. "non-self", "breathe") is often more productive than searching IAST terms directly (e.g. `anātman`), because there is no equivalent to SuttaCentral for Sanskrit — transliterations are not standardised across files.
 
-**Deriving the text name:** use `Path(hit["path"]).stem` — e.g. `rigveda_shas_u.txt` → `rigveda_shas_u`.
+**Deriving the text name:** use `Path(hit["path"]).stem` — e.g. `avs___u.htm` → `avs___u`.
 
-**Citation format:** `<TextName> [GRETIL], line <N>` — e.g. *rigveda_shas_u [GRETIL], line 1423*.
+**Citation format:** `<TextName> [GRETIL], line <N>` — e.g. *avs___u [GRETIL], line 1423*.
 Include the verbatim IAST snippet as a blockquote. Evidence tier: **T3** (critical edition / primary text via GRETIL, treated as scholarly resource).
 
 **Sanskrit subfolder map** (relative to `VICAYA_GRETIL_PATH`):
@@ -1790,7 +1790,7 @@ Set `VICAYA_OPENALEX_MAILTO` to an email address to use OpenAlex's faster "polit
 
 A failed request raises a named error and exits 1 — it never returns an empty list. An empty result really is zero hits for that spelling; an `error:` line means the query never ran.
 
-→ **Phase 4 exit:** `scratch-gate 4`. For each web fetch, run `scratch-log 4 web <url> --summary "<one line>"` since `WebFetch` isn't a helper subcommand and won't auto-log. **Gating Phase 4 does NOT gate 4a/4b/4c** — on every run, thematic included, 4b and 4c still need their own explicit `scratch-gate 4b` / `scratch-gate 4c`.
+→ **Phase 4 exit:** `scratch-gate 4`. For each web fetch, run `scratch-log 4 web <url> --summary "<one line>"` since `WebFetch` isn't a helper subcommand and won't auto-log. **Gating Phase 4 does NOT gate 4b/4c** — on every run, thematic included, 4b and 4c still need their own explicit `scratch-gate 4b` / `scratch-gate 4c`.
 
 ### Phase 4b — YouTube search
 
@@ -1802,7 +1802,7 @@ uv run tools/research_sources.py search-youtube "apannaka sutta MN 60" --limit 2
 
 Each hit comes back with `tier ∈ {trusted, probationary}` (excluded channels are dropped server-side). An `error` result (exit 1, nothing logged) means YouTube was unavailable — log it as unavailable, never as "no videos found"; only a normal empty list is a zero-hit answer. Prefer trusted hits; treat probationary hits with appropriate skepticism. The allowlist lives at `data/youtube_channels.md` — promote/demote at the end of the run via the reflection template.
 
-For the most promising videos (up to 20), pull the transcript (skip if video titles are sufficient to confirm content is tangential or low-value for the question):
+For a video clearly relevant to the question, pull the transcript (skip if video titles are sufficient to confirm content is tangential or low-value for the question):
 
 ```bash
 uv run tools/research_sources.py fetch-transcript R0vhivplJuM
@@ -1875,12 +1875,12 @@ Append answers to the scratchpad under `## Devil's Advocate`. Then draft.
 
 **Track every rejection.** Each time you decide not to use a source — whether a canon paragraph, a library book, a web page, or a YouTube video — note it immediately with a one-line reason. These go into `## Sources Investigated, Not Used` in the final note. Common reasons: duplicate, metadata-only (no content to quote), URL blocked, auto-captions too degraded to paraphrase, out of scope, wrong sutta. Do not discard sources silently.
 
-**Recursive citation check.** As you draft, watch for sources that are load-bearing — a teacher, text, or sutta that the argument depends on but that hasn't been searched yet. If you find one, pause and loop back to Phase 2 or 3 for that specific entity before continuing. Up to two loop-backs per run; don't spiral beyond that. If after the loop-back the source still can't be found, note the gap honestly in Open Threads.
+**Recursive citation check.** As you draft, watch for sources that are load-bearing — a teacher, text, or sutta that the argument depends on but that hasn't been searched yet. If you find one, pause and loop back to Phase 2 or 3 for that specific entity before continuing. Up to two loop-backs per run; don't spiral beyond that. If after the loop-back the source still can't be found, note the gap honestly in Critical Gaps.
 
 Citation forms:
 
 - Canon: `**MN60 Apaṇṇakasuttaṃ para 97** — "<pali quote>" / "<english>"`
-- Library: `[[<Book Title>]] — <Author>: "<snippet>"` (omit snippet if metadata-only)
+- Library: `[[<Book Title>]] — <Author>: "<passage from read-library>"` (omit the passage if metadata-only)
 - Web: `[<page title>](<url>) — retrieved YYYY-MM-DD`
 - Vault: `[[<Existing Note Title>]]`
 
@@ -1888,7 +1888,7 @@ Citation forms:
 
 | Source type | ID form | Example |
 |---|---|---|
-| Canon | `[^<booktable>-<para>]` | `[^s0201m-70]` |
+| Canon | `[^<booktable>-<para>]` | `[^s0201m-90]` |
 | Library | `[^lib-<n>]`, numbered 1, 2, 3 by first use | `[^lib-1]`, `[^lib-2]` |
 | Web / YouTube | `[^web-<n>]` | `[^web-1]`, `[^web-2]` |
 
@@ -2125,7 +2125,7 @@ shape; use it instead of improvising:
 
 **Comparative-religion questions (non-Buddhist tradition as primary subject).** When the research question centres on a tradition with no canon-DB primary text (e.g. Christianity, Islam, Judaism, Stoicism), replace `## Canon Evidence (T1)` with a tradition-appropriate heading — `## Biblical Evidence (T1)`, `## Quranic Evidence (T1)`, `## Stoic Sources (T1)`, etc. The validator accepts any `## * Evidence (T1)` heading and does not warn. Use the same blockquote + citation discipline as the standard Canon Evidence section: verbatim primary-text quotes with source attribution, not paraphrase. The Buddhist canon evidence (if any parallel is relevant) goes in a separate `## Canon Evidence (T1)` section alongside.
 
-**Review or fact-check of a document the user supplied (issue 163).** When the user hands you an essay, draft or guide to check, correct or improve, keep the standard frame and fill it like this. `## Question` states what the document claims to do. `## Findings` gives a plain-English verdict on each main claim. `## Passages Reviewed, with Source Evidence (T1)` quotes each reviewed passage as a bold label that starts "From the document:", then the verdict, then the primary-text blockquote with its `db:` footnote marker at the end of the quote and the definition after the footer (`> Evaṃ me sutaṃ …[^mn9-70]` with `[^mn9-70]: MN9 Sammādiṭṭhisuttaṃ para 70 — db: s0201m_mul, para 70`), so `check-quotes` tests it. Start every blockquote at the left margin: a `>` line indented under a bullet is invisible to `check-quotes` (measured 2026-11-18: 0 quotes tested indented, 2 flat, on the same note). Put the footnote definitions after the closing `Generated by Vicaya.` line, as the template does, or the validator reports `invalid-footnote-placement`. A quote with no footnote is never tested. An optional `## Fact-check of the source` table lists claim, verdict, evidence and fix; put it after Findings when the user wants the corrections as a list. Quote the document only as far as the verdict needs, mark its words as the author's so they are never read as evidence, and re-read one sentence either side of any passage you quote. The `(T1)` heading is what the validator needs; a layout of this shape passes `validate_note.py` and `check-quotes` (checked 2026-11-18). Two runs invented the same shape (20261112-130642, 20261112-152000).
+**Review or fact-check of a document the user supplied (issue 163).** When the user hands you an essay, draft or guide to check, correct or improve, keep the standard frame and fill it like this. `## Question` states what the document claims to do. `## Findings` gives a plain-English verdict on each main claim. `## Passages Reviewed, with Source Evidence (T1)` quotes each reviewed passage as a bold label that starts "From the document:", then the verdict, then the primary-text blockquote with its `db:` footnote marker at the end of the quote and the definition after the footer (`> Evaṃ me sutaṃ …[^mn9-90]` with `[^mn9-90]: MN9 Sammādiṭṭhisuttaṃ para 90 — db: s0201m_mul, para 90`), so `check-quotes` tests it. Start every blockquote at the left margin: a `>` line indented under a bullet is invisible to `check-quotes` (measured 2026-11-18: 0 quotes tested indented, 2 flat, on the same note). Put the footnote definitions after the closing `Generated by Vicaya.` line, as the template does, or the validator reports `invalid-footnote-placement`. A quote with no footnote is never tested. An optional `## Fact-check of the source` table lists claim, verdict, evidence and fix; put it after Findings when the user wants the corrections as a list. Quote the document only as far as the verdict needs, mark its words as the author's so they are never read as evidence, and re-read one sentence either side of any passage you quote. The `(T1)` heading is what the validator needs; a layout of this shape passes `validate_note.py` and `check-quotes` (checked 2026-11-18). Two runs invented the same shape (20261112-130642, 20261112-152000).
 
 **Label every bullet so it can be checked.** In the template's evidence bullets, the bold label must name both the paragraph and the source — `- **MN60 Apaṇṇakasuttaṃ para 97**` or `- **… s0202m_mul para 97**`. A label naming only the sutta (`**MN60**`) or only a paragraph (`**… para 97**`) cannot be resolved, so `check-quotes` reports it in `bullet_unpaired` and the quote under it goes untested — which is how 300 quotes sat unchecked before issue #157. Commentary quotes need the commentary's own table code (`s0503a_att`), never the mūla sutta's paragraph number.
 
@@ -2181,7 +2181,7 @@ web_refs:
 
 ## Scholarly Sources (T3)
 - [[Book Title]] — Author Name
-  - "snippet" (if FTS was on)
+  - "passage from read-library" (if the book was read)
 
 ## Web Evidence (T3)
 - [Source title](url) — retrieved YYYY-MM-DD
@@ -2203,7 +2203,7 @@ Evidence funnel: <N> T1 canon hits → <N> T2 commentary hits → <N> T3 library
 |--------|------|-----------------|
 | MN60 para 12 | T1 Canon | Duplicate of para 97 — same argument, verbatim repetition |
 | Papañcasūdanī para 45 | T2 Commentary | Redundant — same gloss covered by para 44 already cited |
-| [[Some Book Title]] — Author | T3 Scholarly | Metadata hit only; no FTS snippet; title too generic to cite without content |
+| [[Some Book Title]] — Author | T3 Scholarly | Read around the key term; it treats a different question |
 | ~180 further library FTS hits — broad "clinging"/"grief" sweep | T3 Scholarly | Reviewed as a set: tangential shelf noise (general psychology, unrelated histories); none load-bearing |
 | https://example.com/article | T3 Web | Blocked / JS-only; content not retrievable |
 | Channel — Talk Title (video_id) | T4 Talks | Auto-captions only; Pāḷi terms mangled beyond reliable paraphrase |
@@ -2235,7 +2235,7 @@ block. Omit any subsection that has no entries. Sort Secondary Sources by author
 ### Primary Sources
 
 *Majjhima Nikāya* 60 (*Apaṇṇakasuttaṃ*). Chaṭṭha Saṅgāyana Tipiṭaka.
-  Accessed via tipitaka-translation-data.db (`s0201m_mul`).
+  Accessed via tipitaka-translation-data.db (`s0202m_mul`).
 
 *Madhyamāgama* 98 (*Zhongahanijing* T 26). Translated by Charles Patton.
   Accessed via EBC vault, `ma-patton/ma98-patton.md`.
@@ -2266,7 +2266,7 @@ Ajahn Brahm. "Understanding Nibbāna." *Buddhist Society of Western Australia* (
 ---
 *Researched by [Vicaya](https://github.com/bdhrs/vicaya) using <Model family + version> (<host app>) on YYYY-MM-DD HH:MM.*
 
-[^s0201m-70]: MN9 Sammādiṭṭhisuttaṃ para 70 — db: s0201m_mul, para 70
+[^s0201m-90]: MN9 Sammādiṭṭhisuttaṃ para 90 — db: s0201m_mul, para 90
 [^lib-1]: [[On Meditation]] — Ajahn Chah
 [^web-1]: [Ānāpānasati Sutta](https://www.dhammatalks.org/suttas/mn/mn118.html) — retrieved YYYY-MM-DD
 ```
@@ -2302,7 +2302,7 @@ Copy it exactly. Common hallucination patterns to avoid:
 - DN11 Kevattasuttaṃ (Six Recollections)
 
 # CORRECT — taken verbatim from resolve-citation output
-- MN118 Ānāpānasatisuttaṃ para 977
+- MN118 Ānāpānassatisuttaṃ para 144
 - DN22 Mahāsatipaṭṭhānasuttaṃ para 374
 ```
 
@@ -2414,8 +2414,8 @@ tags:
   - pali
   - meditation
 canon_refs:
-  - MN118 Ānāpānasatisuttaṃ para 977
-  - SN54.1 Ekadhammosuttaṃ para 1
+  - MN118 Ānāpānassatisuttaṃ para 144
+  - SN54 Ekadhammasuttaṃ para 977
 library_refs:
   - "On Meditation - Instructions from Talks by Ajaan Chah — Ajahn Chah"
   - "Buddhist Meditation and Depth Psychology — Douglas M. Burns"
@@ -2637,7 +2637,7 @@ a grep that your new line appears exactly once and under the intended heading.
 
 → **Phase 7 exit:** after validation/PDF generation, run `scratch-set-note` (records the saved note + PDF paths), then `check-citation-shape` (hard — fix every finding), then `check-quotes` (advisory — fix every real finding), then `check-bibliography` (advisory — find or remove every flagged entry), then `scratch-check-coverage` (advisory — review any flagged library documents), then `scratch-self-audit` with answers (the gate refuses without it), then `scratch-gate 7` (it also refuses on `cited_not_read` / `flagged_unread_but_readable` / `rejected_unread` library books — run `read-library` on an id from each book's `read_library` list, fix the note, regenerate its PDF if the run made one, re-run `scratch-set-note` (with `--pdf skipped` when it did not), then gate again), then `uv run scripts/sync_notes.py "Vicaya/${TODAY} - ${SLUG}.md"`; then update the two vault index notes — add a dated row with a one-sentence description to the matching table in `Vicaya/summary-vicaya.md`, and a wikilink under the matching (or a new) topic heading in `Vicaya/catalog-by-topics.md` — then run `uv run scripts/check_vault_indexes.py --note "Vicaya/${TODAY} - ${SLUG}.md"` (hard — fix every finding before publishing; see **Vault index check**) and publish both with `uv run scripts/sync_notes.py "Vicaya/summary-vicaya.md"` and `uv run scripts/sync_notes.py "Vicaya/catalog-by-topics.md"`; after writing the reflection, run `uv run scripts/sync_run_report.py`. The run is not complete until the gate passes and every sync command has been attempted — the gate confirms the vault path and PDF path are recorded in the dossier, note sync publishes the saved note, index sync keeps `summary-vicaya.md`/`catalog-by-topics.md` current, and run-report sync publishes the latest `runs/*.md` report. `scripts/sync_run_report.py` is a pre-approved run-report publishing script and may pull, commit, and push Vicaya run reports in this project repo. New or materially modified scripts are not automatically pre-approved for git, publishing, deployment, sync, delete, or overwrite operations.
 
-After both sync commands have been attempted, clean only this run's disposable repo-local temp directory; never remove `data/scratch/` or scratch-local draft/review files:
+After all the sync commands have been attempted, clean only this run's disposable repo-local temp directory; never remove `data/scratch/` or scratch-local draft/review files:
 
 ```bash
 SCRATCH="$(uv run tools/research_sources.py scratch-which --raw)"
@@ -2657,7 +2657,7 @@ This sweep belongs to the **orchestrator alone, run once at the very end of Phas
 
 ## Final report to the user
 
-The terminal report has two distinct sections. Keep them separate — conflating them was a recurring bug in prior runs.
+The terminal report has two distinct sections, plus a conditional reminder (Section 3). Keep them separate — conflating them was a recurring bug in prior runs.
 
 **Before the report, close the queue row.** If `data/research-queue.md` exists and this run's question is one of its prompts, set that row's Status to `done: [[<note file name without .md>]]`. Change nothing else in the file.
 
@@ -2691,7 +2691,7 @@ If fewer than 10, omit this section entirely.
 - **`search-library-folders` hits come back with `source_available: null`**: the volume holding the library could not be reached (drive not mounted, network share offline). The index holds each book's full extracted text, so an unmounted volume does not limit reading: use `read-library` for the full passage. Mounting matters only for `library-folders-refresh`. Do not report these books as missing, unread or snippet-only. Before 2026-08-10 this case statted every candidate row in turn and blocked for minutes with no diagnostic (issue #92); each root is now probed once with a short deadline.
 - **A host resolves to `0.0.0.0` or `::`, or `curl` exits 7 within milliseconds**: DNS on port 53 is being sinkholed (seen 2026-11-25 for `*.wikipedia.org`), not a network block. Use `fetch-wikipedia` for Wikipedia, or retry with `curl --doh-url https://1.1.1.1/dns-query …`; `WebFetch` cannot use DoH. Log the source as unreachable only after the DoH retry has also failed.
 - **`WebSearch` returns 403 on every query**: the search backend is blocked or mis-credentialed on this machine (seen on macOS) — don't keep retrying. Fall back to `WebFetch` on directly constructed URLs (the mirror patterns in Phase 4a); for academic papers use the arXiv search endpoint (`http://export.arxiv.org/api/query?search_query=all:"<terms>"`) — arXiv IDs cannot be guessed.
-- **`cross-check` returns `# SELF_REVIEW:`**: every configured chain entry failed (or `VICAYA_CROSS_CHECK_CHAIN` is unset/blank). Run the embedded checklist on your own synthesis as described in Phase 6; do not retry the helper. Common root causes: the chain var is empty, no chain app (`opencode`/`agy`/`pi`) is on `$PATH`, or none has valid provider credentials configured. On hosts without any of those apps this is the expected outcome, not an error to debug.
+- **`cross-check` returns `# SELF_REVIEW:`**: every configured chain entry failed (or `VICAYA_CROSS_CHECK_CHAIN` is unset/blank). Fix the cause the header names and retry once. If it fails again, run the embedded checklist on your own synthesis as described in Phase 6. Common root causes: the chain var is empty, no chain app (`opencode`/`agy`/`pi`) is on `$PATH`, or none has valid provider credentials configured. On hosts without any of those apps this is the expected outcome, not an error to debug.
 - **No WebSearch/WebFetch tools in this harness (e.g. pi)**: use `curl` for server-rendered pages (dhammatalks.org, accesstoinsight.org); WisdomLib has its own helper, `fetch-wisdomlib` and log each fetch with `scratch-log`; JS-only sites (SuttaCentral) remain unfetchable — cite via the canon DB / EBC vault.
 - **`scratch-gate`/`scratch-which` return "no scratch path" in fresh shells while auto-logging works** (unstable process keys, seen on pi): pass `--slug <slug>` on the affected call (all `scratch-*` subcommands accept it); the inline `VICAYA_SCRATCH=data/scratch/<slug>.md` pin and a same-invocation `scratch-resume <slug>` remain as alternatives.
 - **A backgrounded sub-agent or external-CLI dispatch never delivers its completion notification** (seen after a session/process restart): do not keep waiting on the notification. Check the task's output file directly — the phase's work and auto-logging may already be complete even though the wait mechanism never fired. Confirm ground truth via `scratch-resume`/`scratch-which` and the actual gate state before deciding whether to re-run the phase.
@@ -2814,7 +2814,7 @@ continuity of beings.
 Blockquote form (used when the canon text itself is the evidence):
 
 ```markdown
-**MN9 Sammādiṭṭhisuttaṃ para 70:**
+**MN9 Sammādiṭṭhisuttaṃ para 90:**
 
 > Cattārome, āvuso, āhārā bhūtānaṃ vā sattānaṃ ṭhitiyā sambhavesīnaṃ vā
 > anuggahāya. Katame cattāro? Kabaḷīkāro āhāro oḷāriko vā sukhumo vā,
@@ -2836,7 +2836,7 @@ full Pāḷi/English blockquote from the Evidence section into the footnote.
 Format rules:
 
 - **Canon:** `[^<booktable>-<para>]: <human_ref> — db: <table>, para <paranum>`
-  Example: `[^s0201m-70]: MN9 Sammādiṭṭhisuttaṃ para 70 — db: s0201m_mul, para 70`
+  Example: `[^s0201m-90]: MN9 Sammādiṭṭhisuttaṃ para 90 — db: s0201m_mul, para 90`
 - **Library:** `[^lib-<n>]: [[<Title>]] — <Author>`, numbered 1, 2, 3 by first use; title and author from the hit's `cite_as`, never a number (Rule F4)
   Example: `[^lib-1]: [[On Meditation]] — Ajahn Chah`
 - **Web:** `[^web-<n>]: [<page title>](<url>) — retrieved YYYY-MM-DD`
@@ -2845,7 +2845,7 @@ Format rules:
 
 Only define footnotes that were actually cited inline in the Findings prose. Do not
 list every Evidence section entry as a footnote — only the claims in Findings prose
-that carry a superscript marker.
+that carry a superscript marker, and the `db:` footnote on each Pāḷi blockquote.
 
 ## Self-improvement loop (mandatory)
 

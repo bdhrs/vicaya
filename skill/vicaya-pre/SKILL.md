@@ -35,6 +35,7 @@ Run this once at the start of the skill, before step 1.
 **0b. Count the corpus** — before any search, count total notes under `Vicaya/` so truncation is always visible in the report:
 
 ```bash
+eval "$(uv run tools/research_sources.py env)"
 find "$VICAYA_VAULT_PATH/Vicaya" -name "*.md" | wc -l
 ```
 
@@ -54,12 +55,14 @@ uv run tools/research_sources.py search-vault "<term>" --folder Vicaya --limit <
 If `search-vault` returns 0 results or reports `No matches found.` on a term you'd expect to find, fall back to `rg`:
 
 ```bash
+eval "$(uv run tools/research_sources.py env)"
 rg -l "<term>" "$VICAYA_VAULT_PATH/Vicaya" --glob "*.md"
 ```
 
 **1b. Survey mode — full-corpus triage** — when no clear topic exists, list every note under `Vicaya/` recursively and skim titles for audience/constraint fit. Do not run a term search. Instead:
 
 ```bash
+eval "$(uv run tools/research_sources.py env)"
 find "$VICAYA_VAULT_PATH/Vicaya" -name "*.md" | sort
 ```
 
@@ -68,6 +71,7 @@ Read the titles and identify notes that could suit the stated audience or constr
 **2. Recursive Vicaya subfolder sweep (topic mode only)** — prior research notes live at `$VICAYA_VAULT_PATH/Vicaya/`, including nested subfolders. Run a recursive sweep covering every `.md` file under `Vicaya/` with no subfolder restriction. Use the same high limit as Step 1.
 
 ```bash
+eval "$(uv run tools/research_sources.py env)"
 rg -l "<term>" "$VICAYA_VAULT_PATH/Vicaya" --glob "*.md"
 ```
 

@@ -11,8 +11,8 @@ into your Obsidian vault.
 /vicaya <your question>
 ```
 
-The skill orchestrates sub-agents internally: after Phase 1 a gather
-sub-agent handles all evidence collection (Phases 2–4c), keeping the main
+The skill orchestrates sub-agents internally: after Phase 1 one
+sub-agent per gather phase (2–4c) collects the evidence, keeping the main
 session's context clear for synthesis (Phases 5–7). No manual stage switching
 needed. `SKILL.md` remains the behavioral source of truth.
 
@@ -83,8 +83,6 @@ uv run scripts/generate_note_pdf.py "Vicaya/YYYY-MM-DD - <slug>.md"
 
 ## Known limitations
 
-- **Citation human-refs** for canon are currently piṭaka/nikāya/paranum level
-  (e.g. `MN 02 §23`). Full sutta-name resolution is a follow-up.
 - **YouTube auto-captions** mishear Pāḷi terms. The skill paraphrases auto-
   caption material and links to the timestamp rather than quoting verbatim.
 

@@ -17,14 +17,14 @@
 - **Note validation:** `scripts/validate_note.py` uses `tools/note_checks.py` for final-note mechanical checks
 - **PDF generation:** `scripts/generate_note_pdf.py` renders optional final-note PDFs with `markdown` and `weasyprint`
 - **Web:** `WebSearch` / `WebFetch` (Claude Code built-ins)
-- **Cross-check:** `cross_check()` tries each `app:model` entry in `$VICAYA_CROSS_CHECK_CHAIN` (`.env`, pipe-separated) in order via subprocess — `opencode run -m <model> <prompt>`, `agy --print <prompt> --model <model>`, or `pi -p --model <provider/id>[:thinking] --no-tools --no-session --no-extensions --no-skills --offline --no-context-files <prompt>` (pi pins the no-agent flags so the entry is a pure model call; credentials come from pi's own key store, i.e. the original Z.ai/DeepSeek APIs, not OpenRouter; a `:thinking` suffix passes through to pi's `--model` — pin it, because an unpinned entry inherits the machine `defaultThinkingLevel=max` and a 30 KB review then takes 12–17 min instead of 1–2). First entry to exit 0 with non-empty stdout wins. On empty/unset chain or every entry failing, returns a `# SELF_REVIEW:` sentinel so the calling agent runs the Phase 6 checklist on its own synthesis. No HTTP/SDK dep; vicaya stores no provider API keys — the chain app must already be authenticated out-of-band.
+- **Cross-check:** `cross_check()` tries each `app:model` entry in `$VICAYA_CROSS_CHECK_CHAIN` (`.env`, pipe-separated) in order via subprocess — `opencode run -m <model> <prompt>`, `agy --print <prompt> --model <model>`, or `pi -p --model <provider/id>[:thinking] --no-tools --no-session --no-extensions --no-skills --offline --no-context-files @<prompt-file> "<instruction>"` (pi pins the no-agent flags so the entry is a pure model call; credentials come from pi's own key store, i.e. the original Z.ai/DeepSeek APIs, not OpenRouter; a `:thinking` suffix passes through to pi's `--model` — pin it, because an unpinned entry inherits the machine `defaultThinkingLevel=max` and a 30 KB review then takes 12–17 min instead of 1–2). First entry to exit 0 with non-empty stdout wins. On empty/unset chain or every entry failing, returns a `# SELF_REVIEW:` sentinel so the calling agent runs the Phase 6 checklist on its own synthesis. No HTTP/SDK dep; vicaya stores no provider API keys — the chain app must already be authenticated out-of-band.
 - **Sanskrit search:** `grep -rn -F --include="*.htm"` across a local GRETIL corpus (shallow clone of `wujastyk/GRETIL-mirror`). Unicode IAST `.htm` files; no new dependencies.
 - **Other canons:** `search_chinese()` over a local CBETA clone and `search_84000()` over a local 84000 clone — stdlib regex tag-stripping of TEI XML, no index. See **CBETA and 84000 (other canons)** below.
 - **Validation:** pytest, ruff, pyright, pyrefly
 
 ## OpenAlex (scholarly index)
 
-`search_openalex()` in `tools/research_sources.py`, `tools/wisdomlib.py` and `tools/wikipedia.py` are the **only helpers that touch the network** — everything else is local files, SQLite or a subprocess. `tools/wikipedia.py` falls back to DNS-over-HTTPS (`1.1.1.1`) because some networks answer `0.0.0.0` for `*.wikipedia.org` on port 53 (2026-11-25). `search_openalex()` queries `https://api.openalex.org/works` over plain `urllib`, no auth, no SDK, no new dependency. The HTTP opener is injectable so tests never make a real request.
+`search_openalex()` and `fetch_youtube_transcript()` in `tools/research_sources.py`, `tools/wisdomlib.py` and `tools/wikipedia.py` are the **only helpers that touch the network** — everything else is local files, SQLite or a subprocess. `tools/wikipedia.py` falls back to DNS-over-HTTPS (`1.1.1.1`) because some networks answer `0.0.0.0` for `*.wikipedia.org` on port 53 (2026-11-25). `search_openalex()` queries `https://api.openalex.org/works` over plain `urllib`, no auth, no SDK, no new dependency. The HTTP opener is injectable so tests never make a real request.
 
 Four behaviours are load-bearing and were each established by measurement, not by the API docs — changing any of them silently degrades the channel to noise:
 
@@ -132,8 +132,8 @@ print(r.status, len(r.text))  # expect: ok <nonzero>
 ## Validation Scope
 - For routine code or documentation changes, run only checks scoped to the
   touched files.
-- Do not run project-wide validation unless the user asks or an approved plan
-  requires it.
+- Do not run project-wide validation locally unless the user asks or an approved plan
+  requires it. GitHub runs the whole test suite on every pull request and every push to `main` (`.github/workflows/tests.yml`).
 - Prohibited by default: `uv run pytest`, `uv run pytest -q`,
   `uv run ruff check .`, bare `uv run pyright`, bare
   `uv run pyrefly check`.
@@ -168,9 +168,11 @@ print(r.status, len(r.text))  # expect: ok <nonzero>
 - Library folders: one or more source paths (pipe-separated) in `$VICAYA_LIBRARY_FOLDERS`; index: local SQLite path in `$VICAYA_LIBRARY_FOLDERS_INDEX`; optional comma-separated skip list in `$VICAYA_LIBRARY_FOLDERS_EXCLUDE`
 - YouTube cache: `data/youtube_cache/` (gitignored, grows over time)
 - Channel allowlist: `data/youtube_channels.md`
-- OpenAlex contact address: optional `$VICAYA_OPENALEX_MAILTO`. Set it to an email to use OpenAlex's faster "polite pool"; unset, the parameter is omitted and the API still answers. Deliberately has no default — a hardcoded address would make every installation send one person's email on every request. Not yet listed in `.env.example`.
+- OpenAlex contact address: optional `$VICAYA_OPENALEX_MAILTO`. Set it to an email to use OpenAlex's faster "polite pool"; unset, the parameter is omitted and the API still answers. Deliberately has no default — a hardcoded address would make every installation send one person's email on every request.
 
 ## Documentation Ownership
+- `scripts/check_docs.py`: finds paths, recipes, subcommands, flags and `VICAYA_*` names in the docs that the code does not have. Runs before each commit and in the test suite; it cannot tell whether a sentence is true.
+- `scripts/clean_working_files.py`: lists old files in `data/scratch` and `temp`, deletes them only with `--delete`, and always keeps `.md` files in `data/scratch`.
 - `tools/research_sources.py`: actual helper behavior and CLI implementation (library-folders commands delegate to `tools/library_folders.py`).
 - `tools/align_translations.py`: standalone Pāḷi word/phrase translator-comparison tool (issue #23). Deterministic Bilara segment alignment (root Pāḷi + English authors share one segment key); locates the sutta and lists EBC translator files for the agent to read. On a phrase spanning >1 sutta with no `--in`, prints `AMBIGUOUS` and stops — never guesses. Prints a Markdown table to stdout; reuses `research_sources` helpers; no new deps. Agent procedure lives in `skill/vicaya-align/SKILL.md`.
 - `skill/vicaya-align/SKILL.md`: agent procedure for the translation aligner — run the tool, ask the user on `AMBIGUOUS`, read EBC files to fill those rows.
@@ -181,7 +183,7 @@ print(r.status, len(r.text))  # expect: ok <nonzero>
 - `scripts/sync_note_pdfs.py`: audits the notes against the `Vicaya/PDF/` tree and, with `--fix`, generates the missing twins and deletes the orphans (any file in the tree that is not a current note's PDF). Reuses `note_checks.resolve_pdf_path` for the mapping and `generate_note_pdf.render_pdf` for rendering.
 - `skill/vicaya-doctor/SKILL.md`: explains the health-check warnings and fixes only what is approved; no pull at the start, because autostash would change what is inspected.
 - `scripts/repo_health.py` (`just doctor`): read-only check of both repos (branch, remote, dirty files, rebase/merge, stashes, vault conflict markers) and of run reports, PDFs, vault indexes, skill links, `data/scratch` and `temp`. A check that cannot run warns. Exit 1 if anything warns.
-- `skill/vicaya-digest/SKILL.md`: plain-English quick-study essay skill (`/vicaya-digest <topic>`) — Monarch Notes/CliffsNotes-style summary, no phase gates, no inline citations, writes into `<vault>/Vicaya Digest/`.
+- `skill/vicaya-digest/SKILL.md`: plain-English quick-study essay skill (`/vicaya-digest <topic>`) — Monarch Notes/CliffsNotes-style summary, no phase gates, no inline citations, writes into `<vault>/Vicaya/Digest/`.
 - `README.md`: user-facing setup and project overview.
 - `kamma/tech.md`: architecture summary, constraints, and resource map.
 - `skill/vicaya/README.md`: short skill-package overview; link to `SKILL.md`
@@ -189,7 +191,7 @@ print(r.status, len(r.text))  # expect: ok <nonzero>
 
 ## Output shape
 A single `.md` file per research session written into `<vault>/Vicaya/`.
-Source helpers return plain Python lists-of-dicts. All are local-only except `search_openalex`, the one helper that calls an external service (see OpenAlex below).
-`digest` writes into a separate `<vault>/Vicaya Digest/` folder — a different
+Source helpers return plain Python lists-of-dicts. The helpers that use the network are listed under OpenAlex above; all others are local-only.
+`digest` writes into `<vault>/Vicaya/Digest/` — a different
 output shape (short plain-English essay, no citation fields) from the
 research notes above.

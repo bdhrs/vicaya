@@ -21,7 +21,7 @@ provisionally, or filters out. Edited by hand; parsed by
 - One channel per line, prefixed with `- ` (Markdown bullet).
 - Channel ID (the stable `UC…` part of the URL) is optional but recommended,
   since display names can change. Separate name and ID with a single ` | `.
-- Tier matching is case-insensitive on name; exact on ID. ID wins if both match.
+- Tier matching is case-insensitive on name; exact on ID. If entries in several tiers match, excluded wins, then trusted.
 - Unknown headings are ignored.
 
 ## Tier semantics

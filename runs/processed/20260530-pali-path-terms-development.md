@@ -1,7 +1,6 @@
 # Run Reflection — Pāḷi Meditation and Path Terms Development
 **date:** 2026-05-30  
 **slug:** pali-path-terms-development  
-**question_original:** I need an overview of the Pali terms specially, which are related to the path related to the meditation practice And related to a crucial understanding of the Buddha's teaching. I need the overview of development of those terms between the early suits and the later commentary literature, and how right now in Theravada it's understood. Basically from this research I need just list of those terms which definitely has been developed a lot with a summary of those development.  
 **question_polished:** Which Pāḷi terms central to meditation practice and the Buddhist path underwent the most significant semantic and conceptual development between the early Nikāya suttas, the commentarial tradition (Visuddhimagga and aṭṭhakathā), and modern Theravāda understanding?
 
 ## Output

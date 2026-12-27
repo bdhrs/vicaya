@@ -14,6 +14,7 @@ complement the global rules and the canonical `/vicaya` workflow in
   them as part of closing out the work rather than leaving them for later.
 - Always run the relevant tests after a change, and add regression coverage for
   any bug you fix or behaviour you add.
+- **Locally, run only the tests for the files you changed.** GitHub runs the whole suite on every pull request and every push to `main`, except when only `runs/` changes (`.github/workflows/tests.yml`). "The suite is green" means that run; a red one is yours to fix. GitHub has no `.env` or databases, so the tests that need them are skipped there: run those locally when you touch their code.
 
 ## Branches
 

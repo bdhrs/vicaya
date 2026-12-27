@@ -7,18 +7,22 @@ import re
 import shlex
 import signal
 import subprocess
-import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from scripts import check_vault_indexes, sync_note_pdfs, sync_repos
+from scripts import (
+    check_vault_indexes,
+    clean_working_files,
+    sync_note_pdfs,
+    sync_repos,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 BRANCH = "main"
 REMOTE_TIMEOUT = 10
 REPORT_LIMIT = 10
-OLD_DAYS = 30
+CLEAN_LIMIT = 50_000_000
 REPORT_NAME = re.compile(r"\d{8}-\d{6}\.md")
 CONFLICT_PATTERN = "^<<<<<<< |^>>>>>>> "
 # The same folders as the `sync` recipe in justfile, relative to the home folder.
@@ -313,29 +317,31 @@ def check_skill_links(home: Path, skill_root: Path) -> Result:
     return _ok(name, "none broken")
 
 
-def check_old_files(label: str, folder: Path) -> Result:
-    """Report size and age. There is no cleanup script, so age never warns."""
+def check_old_files(project: Path, label: str) -> Result:
+    """Report the size; warn once the cleanup script could free CLEAN_LIMIT bytes."""
     name = f"{label} files"
+    folder = project / label
     if not folder.is_dir():
         return _warn(
             name,
             "not checked (folder missing)",
             f"mkdir -p {shlex.quote(str(folder))}",
         )
-    cutoff = time.time() - OLD_DAYS * 86400
-    count = size = old = 0
+    count = size = 0
     for root, files in _walk(folder):
         for path in (root / f for f in files if f != ".gitkeep"):
             if path.is_symlink():
                 continue
-            info = path.stat()
             count += 1
-            size += info.st_size
-            old += info.st_mtime < cutoff
+            size += path.stat().st_size
+    old = [file_size for _, file_size in clean_working_files.deletable(project, label)]
     detail = (
-        f"{count} file(s), {size / 1_000_000:.1f} MB, {old} older than {OLD_DAYS} days"
+        f"{count} file(s), {size / 1_000_000:.1f} MB; "
+        f"{len(old)} old file(s), {sum(old) / 1_000_000:.1f} MB, can be cleaned"
     )
-    return _ok(name, detail)
+    if sum(old) < CLEAN_LIMIT:
+        return _ok(name, detail)
+    return _warn(name, detail, "uv run scripts/clean_working_files.py")
 
 
 def collect(project: Path, vault: Path | None, home: Path) -> list[Result]:
@@ -374,9 +380,9 @@ def collect(project: Path, vault: Path | None, home: Path) -> list[Result]:
         (
             "data/scratch files",
             "ls data/scratch",
-            lambda: check_old_files("data/scratch", project / "data" / "scratch"),
+            lambda: check_old_files(project, "data/scratch"),
         ),
-        ("temp files", "ls temp", lambda: check_old_files("temp", project / "temp")),
+        ("temp files", "ls temp", lambda: check_old_files(project, "temp")),
     ]
     results += [_guarded(name, fix, check) for name, fix, check in files]
     return results

@@ -534,21 +534,32 @@ def test_skill_dirs_match_justfile() -> None:
     assert re.findall(r'"\$HOME/([^"]+)"', block) == list(repo_health.SKILL_DIRS)
 
 
-def test_old_files_reported_not_warned(tmp_path: Path) -> None:
-    (tmp_path / ".gitkeep").write_text("", encoding="utf-8")
-    old = tmp_path / "old.txt"
-    old.write_text("x", encoding="utf-8")
-    then = time.time() - 40 * 86400
-    os.utime(old, (then, then))
-    (tmp_path / "new.txt").write_text("x", encoding="utf-8")
-    (tmp_path / "link.txt").symlink_to(old)  # not counted
-    result = repo_health.check_old_files("temp", tmp_path)
+def test_old_files_warn_only_over_the_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    (temp / ".gitkeep").write_text("", encoding="utf-8")
+    (temp / "a.txt").write_text("x", encoding="utf-8")
+    (temp / "link.txt").symlink_to(temp / "a.txt")  # not counted
+    result = repo_health.check_old_files(tmp_path, "temp")
     assert result.ok
-    assert result.detail == "2 file(s), 0.0 MB, 1 older than 30 days"
+    assert result.detail == "1 file(s), 0.0 MB; 0 old file(s), 0.0 MB, can be cleaned"
+
+    later = time.time() + 40 * 86400
+    monkeypatch.setattr(repo_health.clean_working_files.time, "time", lambda: later)
+    result = repo_health.check_old_files(tmp_path, "temp")
+    assert result.ok
+    assert "1 old file(s)" in result.detail
+
+    monkeypatch.setattr(repo_health, "CLEAN_LIMIT", 1)
+    result = repo_health.check_old_files(tmp_path, "temp")
+    assert not result.ok
+    assert result.fix == "uv run scripts/clean_working_files.py"
 
 
 def test_old_files_folder_missing(tmp_path: Path) -> None:
-    assert not repo_health.check_old_files("temp", tmp_path / "temp").ok
+    assert not repo_health.check_old_files(tmp_path, "temp").ok
 
 
 def test_unreadable_scratch_is_not_checked(tmp_path: Path, lock) -> None:

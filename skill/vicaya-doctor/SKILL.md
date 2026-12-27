@@ -38,7 +38,7 @@ For each warning say, in plain English, what it means and what happens if it is 
 
 **Pulls:** the pull fix (`scripts/sync_repos.py`), `/vicaya-pdf` and `/vicaya-improve` all first pull BOTH repos with autostash. If either repo has uncommitted files or notes, settle those first, or tell the user and get a yes that covers the pull.
 
-Old files in `data/scratch` and `temp` are information only. Do not offer to delete them unless asked.
+**Old working files:** `uv run scripts/clean_working_files.py` only lists what it would delete. Show the user the count and size, and add `--delete` only after a yes. It keeps every `.md` file in `data/scratch`, and deletes the other files there and in `temp` after 30 days.
 
 Then stop and ask. Do only what the user approves.
 

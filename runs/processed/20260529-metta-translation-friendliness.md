@@ -1,7 +1,6 @@
 # Run Reflection — Mettā Translation: Friendliness
 **date:** 2026-05-29  
 **slug:** metta-translation-friendliness  
-**question_original:** Mettā wrong to translate friendliness - There is such opinion, even though friend us were a literal translation, but in the context of the brahmavihara - Friendliness it's wrong and misleading translation how much support this opinion has?  
 **question_polished:** Is "friendliness" an inadequate or misleading translation of mettā in the context of the brahmavihārā, and what scholarly and traditional support exists for preferring alternative renderings?
 
 ## Output

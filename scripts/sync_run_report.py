@@ -9,6 +9,7 @@ from rich import print as rprint
 
 project_root = Path(__file__).resolve().parent.parent
 REPORT_PATH = re.compile(r"runs/\d{8}-\d{6}\.md")
+BACKLOG = ("runs/TODO.md", "runs/DONE.md")
 PRIVATE_FIELD = re.compile(r"^question_original:", re.MULTILINE)
 
 
@@ -65,7 +66,7 @@ def unsent_reports(repo_path: Path) -> tuple[list[str], list[str]]:
                 skipped.append(f"{path} (remove its question_original line first)")
             else:
                 reports.append(path)
-        elif Path(path).parent == Path("runs") and path != "runs/TODO.md":
+        elif Path(path).parent == Path("runs") and path not in BACKLOG:
             skipped.append(f"{path} (not named YYYYMMDD-HHMMSS.md)")
     return sorted(reports), sorted(skipped)
 

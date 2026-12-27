@@ -1,0 +1,23 @@
+name: tests
+
+on:
+  pull_request:
+    paths-ignore: ["runs/**"]
+  push:
+    branches: [main]
+    paths-ignore: ["runs/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      # weasyprint needs the Pango system libraries.
+      - run: sudo apt-get update && sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --frozen
+      - run: uv run --frozen pytest -q

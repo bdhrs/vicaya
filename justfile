@@ -60,10 +60,6 @@ lf-search query *args:
 lf-dups *args:
     uv run tools/research_sources.py library-folders-duplicates {{args}}
 
-# Migrate .env from folder-corpus/Calibre variable names to library-folders (run once after pulling the rename commit).
-migrate-env *args:
-    uv run scripts/migrate_env.py {{args}}
-
 # Symlink every skill under skill/ into every coding agent installed on this machine (Claude Code, opencode, agy, omp, Pi, Codex, …) plus their command stubs, and the Pi `vicaya-reviewer` agent. Content auto-updates via the symlink; re-run to pick up newly added skills and drop links to renamed or removed ones.
 sync:
     #!/usr/bin/env bash

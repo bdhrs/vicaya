@@ -28,7 +28,7 @@ Best effort: it reads `VICAYA_VAULT_PATH` from `.env`, pulls this repo and `$VIC
 ## What this skill does NOT do
 
 No phase gates, no dossier, no cross-check model pass, no
-bibliography with per-claim citations, no `sync_notes`/run-report ceremony.
+bibliography with per-claim citations, no run report.
 One session, one file + one PDF, done.
 
 ## How to run
@@ -117,8 +117,8 @@ obsidian vault=Obsidian create \
 ```
 
 Same `obsidian create` gotchas as the main `vicaya` skill: pass `overwrite`
-explicitly on any create after the first for this path, and never pass a
-flag to `--help` (see `skill/vicaya/SKILL.md`'s note on this if unfamiliar).
+explicitly on any create after the first for this path, and never pass
+`--help` to `create` (see `skill/vicaya/SKILL.md`'s note on this if unfamiliar).
 If the Obsidian CLI can't connect, launch the app per that same skill's Hard
 Rule 4 and retry; if it still fails, write the file directly into the vault
 path on disk as a fallback and tell the user.

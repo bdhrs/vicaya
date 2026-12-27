@@ -12,7 +12,7 @@ All three are invoked as slash commands inside Claude Code, OpenCode, or any age
 
 If an old note is too unclear to ask a question from, `/vicaya-seed <note>` finds its source, offers research options, and after you choose writes ready `/vicaya` prompts into `data/research-queue.md` (private, not in git). With no note, `/vicaya-seed` checks which of those prompts are not researched yet and suggests the next one. It never does the research.
 
-A separate command, `/vicaya-digest <topic>`, is not a research note — it's a short (~1200-word), plain-English quick-study essay on any topic, modeled on the 1960s Monarch Notes/CliffsNotes study-guide pamphlets. No inline citations, just a further-reading link list at the end; saved into your vault under `Vicaya Digest/`.
+A separate command, `/vicaya-digest <topic>`, is not a research note — it's a plain-English, 20–30 minute (4500–6500 word) quick-study essay on any topic, modeled on the 1960s Monarch Notes/CliffsNotes study-guide pamphlets. No inline citations, just a further-reading link list at the end; saved into your vault under `Vicaya/Digest/`.
 
 `/vicaya-doctor` checks the health of this repo and your notes repo (stashes, waiting run reports, PDFs, indexes, skill links). It explains each warning and fixes only what you approve. To run only the check, use `just doctor`. It does not change your files, notes or git state.
 
@@ -179,8 +179,8 @@ short recipes (run `just` to list them):
 ```bash
 just lf-check                      # read-only preflight: config + index health (run before refreshing)
 just lf-refresh                    # build/update the index by walking the tree (skips unchanged files; slow first run; add --limit N to bound it)
-just lf-refresh-text               # rebuild pass 1 of 2: every file, PDF OCR fallback off (fast; scanned PDFs stay empty)
-just lf-refresh-retry              # rebuild pass 2 of 2: re-extract only what pass 1 could not read, OCR on (slow); also the recipe to run after adding extractor support
+just lf-refresh-text               # rebuild pass 1 of 3: every file, PDF OCR fallback off (fast; scanned PDFs stay empty)
+just lf-refresh-retry              # rebuild passes 2 and 3 of 3: re-extract only what pass 1 could not read, OCR on (slow); also the recipe to run after adding extractor support
 just lf-search "dhamma" --limit 5  # full-text search the index
 just lf-dups --samples 10          # read-only duplicate diagnostic
 ```
@@ -292,9 +292,6 @@ brew install antigravity           # macOS; or check https://github.com/google-g
 
 # pi CLI (optional — cross-check chain via original Z.ai/DeepSeek APIs)
 npm install -g --ignore-scripts @earendil-works/pi-coding-agent   # then: pi auth check --provider zai
-
-# Gemini CLI — requires Google AI Studio API key
-npm install -g @google/gemini-cli   # or follow https://github.com/google-gemini/gemini-cli
 ```
 
 The `obsidian` CLI is bundled with the Obsidian desktop app on some platforms.

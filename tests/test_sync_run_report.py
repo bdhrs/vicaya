@@ -148,15 +148,18 @@ def test_other_staged_work_is_not_published(repo: Path, remote_moved: bool) -> N
     assert (repo / "secret.py").exists()
 
 
-def test_todo_and_processed_are_not_published(repo: Path) -> None:
+def test_todo_and_processed_are_not_published(repo: Path, capsys) -> None:
     _write(repo, "runs/TODO.md", "changed\n")
+    _write(repo, "runs/DONE.md", "done\n")
     _write(repo, "runs/processed/20250303-030303.md")
     _write(repo, NEW)
 
     sync_run_report.main()
 
+    assert "DONE.md" not in capsys.readouterr().out
     files = _remote_files(repo)
     assert NEW in files
+    assert "runs/DONE.md" not in files
     assert "runs/processed/20250303-030303.md" not in files
     assert _git(repo, "show", "origin/main:runs/TODO.md") == "todo\n"
 

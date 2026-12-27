@@ -4242,7 +4242,7 @@ def _cli() -> int:
     pss.add_argument(
         "--folder",
         default=None,
-        help="Restrict to a subfolder of the GRETIL corpus (e.g. '1_veda').",
+        help="Restrict to a subfolder, given as the full path from the clone root (e.g. 'gretil.sub.uni-goettingen.de/gretil/1_sanskr/1_veda').",
     )
     pss.add_argument("--limit", type=int, default=20)
     pss.add_argument("--quiet", action="store_true", help=_QUIET_HELP)

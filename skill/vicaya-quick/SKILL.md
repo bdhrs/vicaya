@@ -43,7 +43,7 @@ All the tools, paths, and helper details live in `skill/vicaya/SKILL.md`. Do
 ## What this skill does NOT do
 
 No vault note. No `scratch-gate` / `scratch-verify` / `scratch-self-audit`. No
-Devil's Advocate pass. No OpenRouter cross-check. No PDF, no `sync_notes`, no run
+Devil's Advocate pass. No cross-check. No PDF, no `sync_notes`, no run
 report, no self-improvement loop, no retrospective. If the question genuinely
 warrants a permanent note, *suggest promotion* — don't build the note here.
 
@@ -106,7 +106,7 @@ Write the answer directly to the user, scaled to the question:
 
 1. **Direct answer first** — lead with the conclusion, a few sentences.
 2. **Evidence** — the key passages with citations: canon as
-   `**MN60 Apaṇṇakasuttaṃ para 97** — "<pāḷi>" / "<english>"`, library as `[[Book]] — Author: "<snippet>"` with the title and author copied from the hit's `cite_as` (for a file outside Calibre, `cite_as` is only the file name: take the author from the book itself; never a library number: index ids change on every rebuild), web as `[title](url)`, EBC translations cited to the translator (Bodhi/Sujato/Patton/…), never to "EBC".
+   `**MN60 Apaṇṇakasuttaṃ para 97** — "<pāḷi>" / "<english>"`, library as `[[Book]] — Author: "<passage from read-library>"` with the title and author copied from the hit's `cite_as` (for a file outside Calibre, `cite_as` is only the file name: take the author from the book itself; never a library number: index ids change on every rebuild), web as `[title](url)`, EBC translations cited to the translator (Bodhi/Sujato/Patton/…), never to "EBC".
 3. **Honesty line** — one line on what's uncertain, contested, or not searched.
 
 Keep it tight. This is an answer, not a dossier — depth lives in the sources you
@@ -127,8 +127,8 @@ It reuses everything gathered here, adds commentary / parallel / cross-check
 coverage, cross-links related vault notes, and writes the note.
 ```
 
-(On promotion, `/vicaya`'s Phase 5 `scratch-verify` will backfill the unwritten
-phase gates ascending — that recovery is already documented in `vicaya/SKILL.md`;
+(On promotion, `/vicaya`'s Phase 5 `scratch-verify` lists the unwritten
+phase gates, to be backfilled ascending — that recovery is already documented in `vicaya/SKILL.md`;
 nothing extra is needed here.)
 
 ## When something fails

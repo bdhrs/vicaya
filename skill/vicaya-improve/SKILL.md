@@ -24,12 +24,11 @@ Best effort: it reads `VICAYA_VAULT_PATH` from `.env`, pulls this repo and `$VIC
 
 ## Phase 1 — Inventory
 
-List unprocessed runs: every `runs/*.md` except `TODO.md`. If there are none,
+List unprocessed runs: every `runs/*.md` except `TODO.md` and `DONE.md`. If there are none,
 report "no unprocessed runs", show the current top 5 from `runs/TODO.md`
 (Phase 6), and stop.
 
-Read `runs/TODO.md` in full before extracting anything — you need the Done
-table and the existing issue list to dedupe against.
+Read `runs/TODO.md` in full before extracting anything — you need the existing issue list to dedupe against. Finished issues are in `runs/DONE.md`. Do not read that file whole: `grep` it for the component or issue number of each finding, so a regression is still recognised.
 
 ## Phase 2 — Extract (batched, compaction-safe)
 
@@ -45,8 +44,8 @@ From each run, extract:
   Skip `Scope: local` items and empty bullets ("Evidence: nothing").
   `[POSITIVE]` globals go under a separate `## Working well` heading —
   they are preserve-signals, not issues.
-- **Changes already made**: if "What I changed this run" is not "nothing",
-  record it — it may already resolve findings from other runs.
+- **Suggestions**: every `Suggest:` line under `## Improvement suggestions`,
+  merged with the finding it belongs to.
 - **Channel tuning**: any promote/demote action, and the names of new
   probationary channels (to tally repeat sightings).
 
@@ -116,9 +115,7 @@ In `data/youtube_channels.md`:
 
 ## Phase 5 — Archive
 
-Only after `runs/TODO.md` is written and saved: `mv` every processed run
-file into `runs/processed/`. Use plain `mv`, not git commands. Do not move
-`TODO.md`. Delete the `temp/run-triage-*.md` working file.
+Only after `runs/TODO.md` is written and saved: `mv` every processed run file into `runs/processed/`. Use plain `mv`, not git commands. Do not move `TODO.md` or `DONE.md`. Git tracks `runs/processed/` and the repo is public, so in each moved file delete any line that holds the exact user question, whatever its field is called (`question_original:`, `original_question:`, `question:`), delete any email address, and replace each home-folder path with `~`. Delete the `temp/run-triage-*.md` working file.
 
 ## Phase 6 — Present top 5 and pick
 
@@ -186,7 +183,7 @@ Finishing the fix INCLUDES the TODO bookkeeping. As soon as the fix is
 implemented and its tests pass — before reporting completion to the user —
 update `runs/TODO.md` in the same breath:
 
-1. Move the issue's row from Remaining to the Done table, with the commit
+1. Move the issue from Remaining in `runs/TODO.md` to the top of the Done table in `runs/DONE.md`, with the commit
    subject (use the proposed subject if not yet committed).
 2. If only part of the issue was fixed, move the fixed part to Done and
    leave the residue as a new numbered issue with the unfixed sub-points
@@ -194,7 +191,7 @@ update `runs/TODO.md` in the same breath:
 3. Re-read "Notes for the next session" and fix any line that still
    describes the issue as pending.
 
-The completion report to the user must mention that TODO.md was updated.
+The completion report to the user must mention that TODO.md and DONE.md were updated.
 Never end the session with a fixed issue still listed under Remaining.
 
 The completion report must end with a ready-to-use commit block (do NOT
@@ -212,11 +209,12 @@ run any git commands — the user commits):
    semicolons, or parentheticals. Go down the page, not across it. Include
    before/after numbers only if measured.
 3. **Changed files** — a plain list of every file created, modified, or
-   moved this session (including `runs/TODO.md` and archived runs).
+   moved this session (including `runs/TODO.md`, `runs/DONE.md` and archived runs).
 
 ## Style rules for TODO.md
 
-- Keep the existing structure: `## Done` table, `## Remaining — prioritized`
+- The `## Done` table lives in `runs/DONE.md`, newest row first.
+- Keep the existing structure of `TODO.md`: `## Remaining — prioritized`
   with High/Medium/Low subsections, a `### Parked` subsection (two
   populations: single-sighting findings parked at birth per the Phase 3
   rule, and dormant items with real historical evidence), `## Working well — preserve`, `## Notes for the next session`.
@@ -244,7 +242,7 @@ Remaining item, High through Low, into one of three buckets:
   recur later — that's what Park is for). Check the archived run file before
   deleting (`grep` the term across `runs/processed/`) so the deletion is
   evidenced, not just a guess. If an item cites another issue number as its
-  live evidence, check that cited issue's *current* status in the Done table
+  live evidence, check that cited issue's *current* status in `runs/DONE.md`
   before trusting the citation — it may have closed since the citing item's
   text was last touched.
 - **Park (move to `### Parked — minor, revive only if it resurfaces`)** —

@@ -19,3 +19,10 @@ repos:
         language: system
         types: [python]
         pass_filenames: true
+
+      - id: check-docs
+        name: docs match the code
+        entry: uv run scripts/check_docs.py
+        language: system
+        pass_filenames: false
+        always_run: true
