@@ -197,6 +197,23 @@ def test_variant_readings_and_markup_are_removed(canon_db: Path) -> None:
     assert "saccamanurakkhati , natveva tāva" in pali
 
 
+def test_removed_variant_readings_are_listed_beside_the_text(canon_db: Path) -> None:
+    occurrence = get_paragraph("s0202m_mul", 429, canon_db=canon_db)["occurrences"][0]
+
+    assert occurrence["variants"] == [
+        {
+            "after": "iti vadaṃ saccamanurakkhati",
+            "reading": "evameva sijjhatīti iti vā, taṃ saccamanurakkhati (ka.)",
+        }
+    ]
+
+
+def test_paragraph_without_variant_readings_lists_none(canon_db: Path) -> None:
+    occurrence = get_paragraph("s0202m_mul", 430, canon_db=canon_db)["occurrences"][0]
+
+    assert occurrence["variants"] == []
+
+
 def test_restarting_numbers_return_every_occurrence(canon_db: Path) -> None:
     result = get_paragraph("s0501m_mul", 5, canon_db=canon_db)
 

@@ -4400,6 +4400,17 @@ class TestVerifyCitation:
 
 
 @canon_available
+def test_search_sanskrit_survives_a_badly_encoded_line(tmp_path):
+    from tools.research_sources import search_sanskrit
+
+    (tmp_path / "a.htm").write_bytes(b"dharma \xa0 one\n" + "dharmaḥ two\n".encode())
+
+    hits = search_sanskrit("dharma", path=tmp_path)
+
+    assert [h.line for h in hits] == [1, 2]
+    assert hits[1].snippet == "dharmaḥ two"
+
+
 class TestAnnotateCitations:
     def test_stamps_each_citation_inline(self):
         from tools.research_sources import annotate_citations
@@ -4418,6 +4429,23 @@ class TestAnnotateCitations:
         # The label must not embed the English sutta name "Unfailing"
         assert "Unfailing" not in out
         assert "MN60 [VERIFIED]" in out
+
+    def test_vinaya_reference_is_unverifiable_not_rejected(self, tmp_path):
+        from tools.research_sources import verify_citation
+
+        db = tmp_path / "dpd.db"
+        with sqlite3.connect(db) as conn:
+            conn.execute(
+                "CREATE TABLE sutta_info (sc_code, cst_code, dpd_code, dpr_code, "
+                "bjt_sutta_code, sc_eng_sutta, dpd_sutta, cst_file, book_code)"
+            )
+        for ref in ("Pācittiya 35", "Pc 35", "PC35", "Vin III 45", "Saṅghādisesa 2"):
+            r = verify_citation(ref, dpd_db=db)
+            assert r["verdict"] == "unverifiable-form", (ref, r)
+            assert r["exists"] is False
+            assert "Vinaya" in r["note"]
+        for ref in ("MN 999", "Pv 999", "Vinita 3"):
+            assert verify_citation(ref, dpd_db=db)["verdict"] == "rejected", ref
 
     def test_verse_number_stamped_unverifiable(self):
         from tools.research_sources import annotate_citations

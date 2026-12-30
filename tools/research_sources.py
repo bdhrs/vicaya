@@ -21,6 +21,7 @@ import re as _re
 import sqlite3
 import subprocess
 import sys
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -1513,7 +1514,13 @@ def search_sanskrit(
         query,
         str(root),
     ]
-    result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+    result = subprocess.run(
+        cmd,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",  # a few GRETIL lines are not valid UTF-8
+        timeout=60,
+    )
     if result.returncode > 1:
         return []
     hits: list[VaultHit] = []
@@ -2659,6 +2666,13 @@ _BOOK_CODE_FOR_PREFIX = {
     "KP": "KHP",
 }
 
+# Vinaya references: sutta_info holds suttas only, so none can be checked there.
+_VINAYA_REF_RE = _re.compile(
+    r"^\s*(?:vinaya|vin|pārājika|sa[ṅṃ]ghādisesa|aniyata|nissaggiya|pācittiya|"
+    r"pāṭidesanīya|sekhiya|mahāvagga|cūḷavagga|parivāra|pc|np|mv|cv)(?!\w*[^\W\d])",
+    _re.IGNORECASE,
+)
+
 _RANGE_CODE_RE = _re.compile(r"^([A-Z]+)(?:(\d+)\.)?(\d+)-(\d+)$")
 _SINGLE_CODE_RE = _re.compile(r"^([A-Z]+)(?:(\d+)\.)?(\d+)$")
 
@@ -2793,7 +2807,8 @@ def verify_citation(ref: str, dpd_db: Path | None = None) -> dict:
                               resolving both endpoints of a hyphenated range)
       - "unverifiable-form" — a global verse number (Snp/Thag/Thig) that has
                               no per-verse row in sutta_info; cannot be
-                              checked, NOT evidence of fabrication
+                              checked, NOT evidence of fabrication; or a
+                              Vinaya reference, which sutta_info does not hold
       - "rejected"          — not found under any coding system
     `exists` stays True only for "verified" (backward compatible). Multiple
     matches when the ref is ambiguous (e.g. "Sn 4.8" → both SN and SNP).
@@ -2813,6 +2828,11 @@ def verify_citation(ref: str, dpd_db: Path | None = None) -> dict:
     matches: list[dict] = []
     seen: set[tuple] = set()
     unverifiable_note: str | None = None
+    if _VINAYA_REF_RE.match(unicodedata.normalize("NFC", ref)):
+        unverifiable_note = (
+            f"{ref}: Vinaya reference — sutta_info holds suttas only; "
+            "check the rule in the vin* canon tables"
+        )
     try:
         with sqlite3.connect(db_path) as conn:
             for cand in candidates:
@@ -3905,7 +3925,7 @@ def _cli() -> int:
     def _handle_verify_citation(args):
         result = verify_citation(args.ref)
         _dump(result, quiet=getattr(args, "quiet", False))
-        # 0 verified · 2 unverifiable-form (verse number, not fabrication) · 1 rejected
+        # 0 verified · 2 unverifiable-form (verse number or Vinaya, not fabrication) · 1 rejected
         if result.get("exists"):
             code = 0
         elif result.get("verdict") == "unverifiable-form":
