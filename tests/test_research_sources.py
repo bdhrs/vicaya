@@ -4399,7 +4399,6 @@ class TestVerifyCitation:
             assert "verse number" in r["note"]
 
 
-@canon_available
 def test_search_sanskrit_survives_a_badly_encoded_line(tmp_path):
     from tools.research_sources import search_sanskrit
 
@@ -4411,6 +4410,7 @@ def test_search_sanskrit_survives_a_badly_encoded_line(tmp_path):
     assert hits[1].snippet == "dharmaḥ two"
 
 
+@canon_available
 class TestAnnotateCitations:
     def test_stamps_each_citation_inline(self):
         from tools.research_sources import annotate_citations
