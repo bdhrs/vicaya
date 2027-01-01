@@ -30,7 +30,7 @@ _HEADING_RENDS = frozenset(
     {"book", "chapter", "nikaya", "title", "subhead", "subsubhead"}
 )
 # CST embeds variant readings inline as <note>…</note>; they are not the text.
-_NOTE_RE = re.compile(r"<note>.*?</note>", re.S)
+_NOTE_RE = re.compile(r"<note>(.*?)</note>", re.S)
 _TAG_RE = re.compile(r"<[^>]+>")
 _WS_RE = re.compile(r"\s+")
 _TABLE_RE = re.compile(r"^[a-z0-9]+_(?:mul|att|tik|nrf)$")
@@ -76,6 +76,18 @@ def clean_text(raw: str | None) -> str:
     text = unicodedata.normalize("NFC", _TAG_RE.sub("", text))
     text = text.replace("ṁ", "ṃ").replace("ŋ", "ṃ")
     return _WS_RE.sub(" ", text).strip()
+
+
+def _variants(raw: str | None) -> list[dict]:
+    """The variant readings `clean_text` removes, each with the words before it."""
+    text = raw or ""
+    return [
+        {
+            "after": " ".join(clean_text(text[: m.start()]).split()[-3:]),
+            "reading": clean_text(m.group(1)),
+        }
+        for m in _NOTE_RE.finditer(text)
+    ]
 
 
 def _comparable(text: str) -> str:
@@ -146,11 +158,13 @@ def _paragraphs(rows: list[tuple]) -> list[dict]:
                 "row_ids": [],
                 "pali": [],
                 "english": [],
+                "variants": [],
             }
             paragraphs.append(current)
         current["row_ids"].append(row_id)
         if pali:
             current["pali"].append(clean_text(pali))
+            current["variants"].extend(_variants(pali))
         if english:
             current["english"].append(clean_text(english))
     return paragraphs
@@ -180,6 +194,7 @@ def get_paragraph(
 
     A paranum that restarts per section (Khp, Paṭisambhidāmagga, Jātaka) has
     several occurrences; all are returned and the caller must pick by context.
+    `pali` is the main reading only; the readings left out are in `variants`.
     """
     if canon_db is None or not canon_db.exists():
         return {"ok": False, "error": "VICAYA_CANON_DB is not set or missing"}
@@ -212,6 +227,7 @@ def get_paragraph(
             "last_row_id": p["row_ids"][-1],
             "pali": " ".join(p["pali"]),
             "english": " ".join(p["english"]),
+            "variants": p["variants"],
         }
         for p in matches
     ]
