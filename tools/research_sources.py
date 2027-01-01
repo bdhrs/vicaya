@@ -271,7 +271,6 @@ def _normalise_for_match(text: str) -> str:
 
 def _clean_for_match(text: str) -> str:
     """`_normalise_for_match` without the case folding, for text to display."""
-    import unicodedata
 
     text = unicodedata.normalize("NFC", text)
     text = _TAG_RE.sub("", text)
@@ -2253,7 +2252,6 @@ def _ascii_fold(text: str) -> str:
     why callers must pass the other direction (and Sanskrit cognates, and
     English glosses) explicitly via `also`.
     """
-    import unicodedata
 
     decomposed = unicodedata.normalize("NFD", text)
     return unicodedata.normalize(
@@ -2667,9 +2665,12 @@ _BOOK_CODE_FOR_PREFIX = {
 }
 
 # Vinaya references: sutta_info holds suttas only, so none can be checked there.
+# Matched without diacritics, because references are often typed without them.
 _VINAYA_REF_RE = _re.compile(
-    r"^\s*(?:vinaya|vin|pārājika|sa[ṅṃ]ghādisesa|aniyata|nissaggiya|pācittiya|"
-    r"pāṭidesanīya|sekhiya|mahāvagga|cūḷavagga|parivāra|pc|np|mv|cv)(?!\w*[^\W\d])",
+    r"^\s*(?:bhikkhu(?:ni)?[\s-]*)?"
+    r"(?:vinaya|vin|parajika|sa[nm]ghadisesa|aniyata|(?:nissaggiya[\s-]*)?pacittiya|"
+    r"nissaggiya|patidesaniya|sekhiya|mahavagga|cull?avagga|parivara|pc|np|mv|cv)"
+    r"(?!\w*[^\W\d])",
     _re.IGNORECASE,
 )
 
@@ -2828,10 +2829,11 @@ def verify_citation(ref: str, dpd_db: Path | None = None) -> dict:
     matches: list[dict] = []
     seen: set[tuple] = set()
     unverifiable_note: str | None = None
-    if _VINAYA_REF_RE.match(unicodedata.normalize("NFC", ref)):
+    if _VINAYA_REF_RE.match(_ascii_fold(ref)):
         unverifiable_note = (
-            f"{ref}: Vinaya reference — sutta_info holds suttas only; "
-            "check the rule in the vin* canon tables"
+            f"{ref}: looks like a Vinaya reference — sutta_info holds suttas "
+            "only; find the paragraph in the vin* canon tables, then check it "
+            "with `resolve-citation <table> <paranum>`"
         )
     try:
         with sqlite3.connect(db_path) as conn:
@@ -3323,7 +3325,6 @@ _BRIEF_LINES_PER_NOTE = 3
 
 def _bare(text: str) -> str:
     """`text` without diacritics, one character for each, so offsets still hold."""
-    import unicodedata
 
     return "".join(unicodedata.normalize("NFD", char)[0] for char in text)
 

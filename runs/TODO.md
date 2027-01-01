@@ -452,7 +452,6 @@ list at original severity on a fresh report.
 - Phase 0 can anchor on a misremembered locus: run one quoted-phrase library search before `scratch-init` when the question paraphrases a named scholarly claim (Dhp 278–279 was really 195/196) (20261018-161500).
 - A Phase 0 Target named from memory should be `resolve-citation`-checked before it is written (the "seven ordinations" passage is seven rebirths) (20261019-093720).
 - Vinaya citations should name the khanda as well as §N; §184/§185 blend between Khandhakas (20261019-093720).
-- `verify-citation "Vinaya 01 §459"` returns `rejected` for a correct ref while `resolve-citation vin01m_mul 459` resolves it — verified live 2026-10-28; document the resolve-citation route for Vinaya paragraphs (20261022-033438).
 - `subagent` single-mode dispatch failed twice with "Invalid parameters. Provide exactly one mode."; the one-task tasks-array form worked (20261019-113000).
 - DPD `construction` labels sandhi forms (`saddamakattha`, `kalamakasi`) as unaugmented — read the top forms before quoting an automatic augment figure (20261020-101500).
 - The skill's sync steps assume `git push`; a standing global rule forbids git without an explicit request. State the precedence where sync is described (20261020-101500).
